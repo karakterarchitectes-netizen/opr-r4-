@@ -28,45 +28,55 @@ const URLS=new Map();
 function burl(key,blob){if(!blob)return '';if(!URLS.has(key))URLS.set(key,URL.createObjectURL(blob));return URLS.get(key)}
 function dropUrl(prefix){for(const [k,u] of URLS)if(k.startsWith(prefix)){URL.revokeObjectURL(u);URLS.delete(k)}}
 
+
 /* projet d'exemple : Ecquevilly + reprise de l'ancienne version */
-const ECQ_INT=[["Maître d'ouvrage","HANDI VAL DE SEINE","Jean-Laurent DENIS","","jeanlaurent.denis@hvs78.org"],["AMO","CUBIK AMO","","","contact@cubik-amo.fr"],["Maître d'œuvre","KARAKTER architectes","","01 43 50 13 28","karakterarchitectes@gmail.com"],["BET","IPEB (fluides)","","",""],["BET","INFRANEO (structure)","","",""],["Bureau de contrôle","SOCOTEC","","",""],["CSPS","SOCOTEC","Capucine MOUTON","06 66 50 27 45","capucine.mouton@socotec.com"],["Autre","GAYET SSI (coordination SSI)","","",""],
-["Entreprise","GPR PARISIEN","Abbas FAKHAR","01 39 80 92 51","contact@gprparisien.com","01"],["Entreprise","DOUMER COUVERTURE","Bertrand JOLIBOIS","01 87 66 66 82","admin@doumer.fr","02"],["Entreprise","CUILLER FRÈRES","","","fsalive@cuiller.fr","03"],["Entreprise","MARCEL BLIN","Frédéric BLIN","02 32 39 46 98","technique@m-blin.fr","04"],["Entreprise","REVNOR","Philippe BOUGARD","01 30 63 31 51","accueil.revnor@orange.fr","05"],["Entreprise","BRITES DÉCOR","Nelson BRITES","01 60 27 29 29","nelson.brites@brites-decor.com","06"],["Entreprise","TECHNIVOLUTION","Aymerick BENSAI","01 60 02 89 52","technivolution@technivolution.com","07"],["Entreprise","DESORMEAUX Électricité","Julien GONCALVES","02 35 69 65 56","julien.goncalves@desormeaux-electricite.fr","08"],["Entreprise","KONE","Loic CRAQUELIN","06 78 76 60 41","Loic.Craquelin2@kone.com","09"]];
+const ECQ_CONTACTS=[["Architecte","Rafik KARA TERKI","KARAKTER architectes","karakterarchitectes@gmail.com","01 43 50 13 28"],["Maître d'ouvrage","Cédric DIDIERLAURENT","HANDI VAL DE SEINE","cedric.didierlaurent@hvs78.org",""],["Directrice d'établissement","Carole VAN LAETHEM","HANDI VAL DE SEINE","carole.vanlaethem@hvs78.org",""],["Coordonnateur services techniques","Jean-Laurent DENIS","HANDI VAL DE SEINE","jeanlaurent.denis@hvs78.org","06 99 96 56 51"],["Responsable technique","Grégory DUVIVIER","HANDI VAL DE SEINE","gregory.duvivier@hvs78.org",""],["Assistant à maîtrise d'ouvrage","Christophe VAN HULLE","CUBIK","contact@cubik-amo.fr",""],["OPC","Paolo SERVOLO","CUBIK","travaux@cubik-amo.fr",""],["BET Électricité","Pierre MARRY","BET IPEB","pierre.marry@ipeb.fr",""],["BET Fluides","Benoit ROLAND","BET IPEB","benoit.roland@ipeb.fr",""],["BET Structure","Ahmed EL FERKOUSS","INFRANEO","a.elferkouss@infraneo.com",""],["Bureau de contrôle","Oumaima ANATI IDRISSI","SOCOTEC","oumaima.janatiidrissi@socotec.com",""],["CSPS","Capucine MOUTON","SOCOTEC","capucine.mouton@socotec.com","06 66 50 27 45"],
+["Lot 01","Abbas FAKHAR","GPR PARISIEN","contact@gprparisien.com","01 39 80 92 51","01"],["Lot 02","","DOUMER COUVERTURE","admin@doumer.fr","01 87 66 66 82","02"],["Lot 03","Guillaume DELAPACE","CUILLER FRÈRES","gdelaplace@cuiller.fr","06 09 34 36 26","03"],["Lot 04","Frédéric BLIN","MARCEL BLIN","technique@m-blin.fr","02 32 39 46 98","04"],["Lot 05","Philippe BOUGARD","REVNOR","accueil.revnor@orange.fr","01 30 63 31 51","05"],["Lot 06","Nelson BRITES","BRITES DÉCOR","nelson.brites@brites-decor.com","01 60 27 29 29","06"],["Lot 07","Aymerick BENSAI","TECHNIVOLUTION","aybensai@technivolution.com","01 60 02 89 52","07"],["Lot 08","Julien GONCALVES","DESORMEAUX Électricité","julien.goncalves@desormeaux-electricite.fr","02 35 69 65 56","08"],["Lot 09","Loic CRAQUELIN","KONE Agence de Trappes","Loic.Craquelin2@kone.com","06 78 76 60 41","09"]];
+const LOTCOL=['#7b4a2a','#d71920','#e8641b','#e8c21b','#8cc63f','#1f8a4c','#1a9bd7','#1d4f91','#6b2c91','#c2185b','#546e7a','#00897b'];
 async function seed(){
   await seedV1();
-  if(!(await get('meta','int1'))){const p=await get('projects','ecq');if(p&&!(p.intervenants||[]).length){p.intervenants=ECQ_INT.map(a=>({id:uid('i'),role:a[0],societe:a[1],contact:a[2],tel:a[3],email:a[4],lots:a[5]||''}));p.redacteur='KARAKTER architectes';await put('projects',p)}await put('meta',{k:'int1',v:1})}
+  if(!(await get('meta','int2'))){const p=await get('projects','ecq');
+    if(p&&((p.intervenants||[]).length===0||(p.intervenants||[]).length===17)){
+      p.intervenants=ECQ_CONTACTS.map(a=>({id:uid('i'),role:a[0],contact:a[1],societe:a[2],email:a[3],tel:a[4],lots:a[5]||''}));
+      p.lots=(p.lots||[]).map((l,i)=>{const c=p.intervenants.find(x=>x.lots===l[0]);return [l[0],l[1],c?c.societe:l[2],c?c.id:'',LOTCOL[i%LOTCOL.length]]});
+      p.redacteur='KARAKTER architectes';p.typeConstr="Maison d'accueil spécialisée";await put('projects',p)}
+    await put('meta',{k:'int2',v:1})}
 }
 async function seedV1(){
   if(await get('meta','seeded'))return;
   try{
     const lots=[['01','Démolition - Gros œuvre','GPR PARISIEN'],['02','Couverture','DOUMER'],['03','Menuiseries extérieures','CUILLER FRÈRES'],['04','Cloisons - Doublages - Faux plafonds - Menuiseries int.','MARCEL BLIN'],['05','Revêtements de sols et murs','REVNOR'],['06','Peinture - Nettoyage','BRITES DÉCOR'],['07','CVC - Plomberie - Désenfumage','TECHNIVOLUTION'],['08','Électricité CFO / CFA','DESORMEAUX'],['09','Ascenseurs','KONE']];
     const [blob,rooms]=await Promise.all([fetch('plan.webp').then(r=>r.blob()),fetch('rooms_ecq.json').then(r=>r.json())]);
-    await put('projects',{id:'ecq',nom:'MAS Léon Herz - Ecquevilly',adresse:'2 rue du Parc, 78920 Ecquevilly',moa:'HANDI VAL DE SEINE',visite:'OPR',date:'2026-12-18',lots,pieces:[],cree:Date.now()});
-    await put('plans',{id:'ecq-r4',projectId:'ecq',nom:'Niveau R+4 (ind. I)',blob,w:7224,h:1395,rooms,ordre:1});
-    /* reprise des observations saisies avec la première version */
+    await put('projects',{id:'ecq',nom:'HVS / MAS Léon Herz / Ecquevilly',adresse:'2 rue du Parc, 78920 Ecquevilly',moa:'HANDI VAL DE SEINE',visite:'OPR',date:'2026-12-18',lots,pieces:[],cree:Date.now()});
+    await put('plans',{id:'ecq-r4',projectId:'ecq',nom:'R+4',blob,w:7224,h:1395,rooms,ordre:1});
     try{const old=await new Promise((res)=>{const r=indexedDB.open('opr-r4',1);r.onupgradeneeded=()=>{r.result.createObjectStore('obs',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)});
       if(old&&old.objectStoreNames.contains('obs')){const list=await req(old.transaction('obs','readonly').objectStore('obs').getAll());
         for(const o of list)await put('obs',{id:o.id,projectId:'ecq',planId:'ecq-r4',n:o.n,x:o.x,y:o.y,piece:o.piece,lot:o.lot,texte:o.texte,photos:o.photo?[o.photo]:[],statut:o.statut||'a_lever',cree:o.cree,leve:o.leve||null});old.close()}}catch(e){}
     await put('meta',{k:'seeded',v:1});
   }catch(e){console.warn(e)}
 }
+const fsafe=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'_');
+function norm(p){if(!p)return p;p.lots=(p.lots||[]).map((l,i)=>[l[0]||'',l[1]||'',l[2]||'',l[3]||'',l[4]||LOTCOL[i%LOTCOL.length]]);p.intervenants=p.intervenants||[];p.reports=(p.reports||[]).map(normV);p.pieces=p.pieces||[];return p}
+function normV(v){v.objet=v.objet||v.type||'Réunion de chantier';v.phase=v.phase||(v.type==='OPR'?'OPR':'Suivi de chantier');v.notes=v.notes??v.remarques??'';v.presences=v.presences||{};v.convoques=v.convoques||{};v.penalites=v.penalites||{};v.diffusion=v.diffusion||{};v.prochaine=v.prochaine||{date:'',heure:'09:00',conv:{}};v.prochaine.conv=v.prochaine.conv||{};if(v.inclObs==null)v.inclObs=true;if(v.inclRem==null)v.inclRem=true;return v}
+const contactOf=(p,id)=>(p.intervenants||[]).find(i=>i.id===id);
+const cLabel=c=>c?[c.contact,c.societe].filter(Boolean).join(' - '):'';
 
-const fsafe=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'_');
-function norm(p){if(!p)return p;p.lots=p.lots||[];p.intervenants=p.intervenants||[];p.reports=p.reports||[];p.pieces=p.pieces||[];return p}
 /* ================= navigation ================= */
 const view=$('#view');let leaveView=null;
+const IC={info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',plans:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',visites:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',obs:'<path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',rem:'<path d="M4 6h10M4 11h7M4 16h6"/><path d="M14 18l1-4 6-6 3 3-6 6z"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 function setTop(title,sub,btns=''){$('#tTitle').textContent=title;$('#tSub').textContent=sub||'';$('#topBtns').innerHTML=btns}
 function setTabs(pid,on){const t=$('#tabs');if(!pid){t.hidden=true;return}t.hidden=false;
-  t.innerHTML=[['plans','Plans'],['obs','Observations'],['rapport','Rapports'],['reglages','Projet']].map(([k,l])=>`<a href="#/p/${esc(pid)}/${k}" class="${on===k?'on':''}">${l}</a>`).join('')}
+  t.innerHTML=`<a href="#/" class="rh">${svg('home')}<span>Projets</span></a>`+[['reglages','info','Informations'],['plans','plans','Plans'],['visites','visites','Visites'],['obs','obs','Observations'],['rem','rem','Remarques']].map(([k,i,l])=>`<a href="#/p/${esc(pid)}/${k}" class="${on===k?'on':''}">${svg(i)}<span>${l}</span></a>`).join('')}
 async function route(){
   if(leaveView){leaveView();leaveView=null}
   const h=location.hash.replace(/^#\/?/,'').split('/');
   try{
     if(h[0]==='p'&&h[1]){const p=norm(await get('projects',h[1]));if(!p){location.hash='#/';return}
-      if(h[2]==='plan'&&h[3])return planView(p,h[3],h[4]);
-      const tab=h[2]||'plans';
-      setTop(p.nom,[p.adresse,p.visite&&(p.visite+(p.date?' du '+isoFr(p.date):''))].filter(Boolean).join(' · '),'<a class="btn" href="#/">← Projets</a>');
-      setTabs(p.id,tab);
-      if(tab==='obs')return obsView(p);if(tab==='rapport')return h[3]?reportEdit(p,h[3]):reportsList(p);if(tab==='reglages')return settingsView(p);return plansView(p)}
+      if(h[2]==='plan'&&h[3]){setTabs(p.id,'plans');return planView(p,h[3],h[4])}
+      let tab=h[2]||'visites';if(tab==='rapport')tab='visites';
+      setTop(p.nom,p.adresse||'','');setTabs(p.id,tab);
+      if(tab==='obs')return obsView(p);if(tab==='visites')return visitesView(p,h[3]);if(tab==='rem')return remView(p);if(tab==='reglages')return settingsView(p);return plansView(p)}
     return homeView()
   }catch(e){console.error(e);view.innerHTML='<div class="empty">Erreur : '+esc(e.message)+'</div>'}
 }
@@ -74,32 +84,28 @@ addEventListener('hashchange',route);
 
 /* ================= accueil : projets ================= */
 async function homeView(){
-  setTop('Projets','KARAKTER · visites de chantier et OPR','<button class="btn" id="bImp">Importer</button>');setTabs(null);
+  setTop('Projets','KARAKTER · suivi de chantier et OPR','<button class="btn" id="bImp">Importer</button> <button class="btn red" id="bNew">+ Projet</button>');setTabs(null);
   const [ps,plans,obs]=await Promise.all([getAll('projects'),getAll('plans'),getAll('obs')]);
   ps.sort((a,b)=>(b.cree||0)-(a.cree||0));
-  view.innerHTML=`<div class="wrap"><div class="grid">${ps.map(p=>{const pl=plans.filter(x=>x.projectId===p.id).sort((a,b)=>(a.ordre||0)-(b.ordre||0))[0];const o=obs.filter(x=>x.projectId===p.id);const op=o.filter(x=>x.statut!=='levee').length;
-    return `<button class="card" data-p="${esc(p.id)}"><div class="thumb" style="background-image:url('${p.cover?burl('cov'+p.id+(p.cover.size||''),p.cover):pl?burl('plan'+pl.id,pl.blob):''}');${p.cover?'background-size:cover':''}"></div><h3>${esc(p.nom)}</h3><div class="meta">${esc(p.adresse||'')}</div><div class="pills"><span class="pill n">${esc(p.visite||'Visite')}${p.date?' '+isoFr(p.date):''}</span><span class="pill">${op} à lever</span><span class="pill g">${o.length-op} levée(s)</span></div></button>`}).join('')}
-    <button class="card add" id="bNew">+ Nouveau projet</button></div></div>`;
+  view.innerHTML=`<div class="wrap"><div class="plist">${ps.map(p=>{norm(p);const pl=plans.filter(x=>x.projectId===p.id).sort((a,b)=>(a.ordre||0)-(b.ordre||0))[0];const o=obs.filter(x=>x.projectId===p.id&&x.kind!=='rem');const r=obs.filter(x=>x.projectId===p.id&&x.kind==='rem'&&!x.termine);const op=o.filter(x=>x.statut!=='levee').length;const lv=p.reports.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+    const th=p.cover?burl('cov'+p.id+(p.cover.size||''),p.cover):pl?burl('plan'+pl.id,pl.blob):'';
+    return `<button class="prow" data-p="${esc(p.id)}"><span class="pth" style="background-image:url('${th}')"></span><span class="pinfo"><b>${esc(p.nom)}</b><span class="pills"><span class="pill n">${lv?'Dernière visite '+isoFr(lv.date):'Aucune visite'}</span><span class="pill">${op} obs. à lever</span><span class="pill n">${r.length} remarque(s) en cours</span></span></span><span class="chev">›</span></button>`}).join('')||'<div class="empty">Aucun projet. Touchez « + Projet ».</div>'}</div></div>`;
   view.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>location.hash='#/p/'+b.dataset.p);
-  $('#bNew').onclick=()=>projectDialog();
-  $('#bImp').onclick=importZip;
+  $('#bNew').onclick=()=>projectDialog();$('#bImp').onclick=importZip;
 }
-function lotsToText(l){return l.map(x=>x.join(' | ')).join('\n')}
-function textToLots(t){return t.split('\n').map(s=>s.trim()).filter(Boolean).map((s,i)=>{const a=s.split('|').map(x=>x.trim());return [a[0]||String(i+1).padStart(2,'0'),a[1]||'',a[2]||'']})}
 function projectDialog(){
-  dlg(`<div class="dh"><h2>Nouveau projet</h2></div><form class="db" id="f">
-  <div><label class="l">Nom du projet</label><input type="text" id="pNom" required placeholder="Ex. : Groupe scolaire - Étampes"></div>
+  dlg(`<div class="dh"><h2>Nouveau projet</h2></div><div class="db">
+  <div><label class="l">Nom du projet *</label><input type="text" id="pNom" placeholder="Ex. : MOA / Opération / Commune"></div>
   <div><label class="l">Adresse</label><input type="text" id="pAdr"></div>
-  <div class="row"><div><label class="l">Maître d'ouvrage</label><input type="text" id="pMoa"></div><div><label class="l">Type de visite</label><select id="pVis"><option>OPR</option><option>Visite de chantier</option><option>Levée de réserves</option><option>Réception</option><option>GPA</option></select></div><div><label class="l">Date</label><input type="date" id="pDate" value="${today()}"></div></div>
-  <div><label class="l">Lots (un par ligne : numéro | intitulé | entreprise)</label><textarea id="pLots" rows="8">${esc(lotsToText(DEFAULT_LOTS))}</textarea></div>
-  <div class="m" style="font-size:13px;color:var(--mute)">Ensuite : ajoutez les plans (image ou PDF) dans l'onglet Plans, et les intervenants (AMO, BET, entreprises…) dans l'onglet Projet.</div>
-  </form><div class="df"><button class="btn" data-close>Annuler</button><button class="btn red" id="ok">Créer le projet</button></div>`);
+  <div class="row"><div><label class="l">Maître d'ouvrage</label><input type="text" id="pMoa"></div><div><label class="l">Type de construction</label><input type="text" id="pType" placeholder="Logements, ERP, bureaux…"></div></div>
+  <div class="m" style="font-size:13px;color:var(--mute)">Ensuite, dans Informations : contacts et lots de travaux ; dans Plans : les plans (image ou PDF) ; dans Visites : une visite par réunion.</div>
+  </div><div class="df"><button class="btn" data-close>Annuler</button><button class="btn red" id="ok">Créer le projet</button></div>`);
   $('#ok').onclick=async()=>{const nom=$('#pNom').value.trim();if(!nom){$('#pNom').focus();return}
-    const p={id:uid('p'),nom,adresse:$('#pAdr').value.trim(),moa:$('#pMoa').value.trim(),visite:$('#pVis').value,date:$('#pDate').value,lots:textToLots($('#pLots').value),pieces:[],reports:[],redacteur:'KARAKTER architectes',cree:Date.now(),
-      intervenants:[...($('#pMoa').value.trim()?[{id:uid('i'),role:"Maître d'ouvrage",societe:$('#pMoa').value.trim(),contact:'',tel:'',email:'',lots:''}]:[]),{id:uid('i'),role:"Maître d'œuvre",societe:'KARAKTER architectes',contact:'',tel:'01 43 50 13 28',email:'karakterarchitectes@gmail.com',lots:''}]};
-    await put('projects',p);closeDlg();location.hash='#/p/'+p.id+'/plans'};
+    const moa=$('#pMoa').value.trim();const me={id:uid('i'),role:'Architecte',contact:'',societe:'KARAKTER architectes',email:'karakterarchitectes@gmail.com',tel:'01 43 50 13 28',lots:''};
+    const p={id:uid('p'),nom,adresse:$('#pAdr').value.trim(),moa,typeConstr:$('#pType').value.trim(),visite:'Suivi de chantier',lots:DEFAULT_LOTS.map((l,i)=>[l[0],l[1],'','',LOTCOL[i%LOTCOL.length]]),pieces:[],reports:[],redacteur:'KARAKTER architectes',cree:Date.now(),
+      intervenants:[me,...(moa?[{id:uid('i'),role:"Maître d'ouvrage",contact:'',societe:moa,email:'',tel:'',lots:''}]:[])]};
+    await put('projects',p);closeDlg();location.hash='#/p/'+p.id+'/reglages'};
 }
-
 /* ================= dialogues ================= */
 const D=$('#dlg');
 function dlg(html){D.innerHTML=html;D.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeDlg);if(!D.open)D.showModal()}
@@ -133,10 +139,10 @@ function planDialog(p,n){
       await put('plans',{id:uid('pl'),projectId:p.id,nom:$('#plNom').value.trim()||'Plan '+(n+1),blob,w,h,rooms:[],ordre:n+1});closeDlg();route()}
     catch(e){$('#plMsg').textContent='Échec : '+e.message;b.disabled=false;b.textContent='Ajouter'}};
 }
-async function pdfToImage(file,page){
+async function pdfToImage(file,page,max=6000){
   const lib=window.pdfjsLib;if(!lib)throw new Error('lecteur PDF indisponible');lib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
   const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const pg=await doc.getPage(Math.min(Math.max(1,page),doc.numPages));
-  const v1=pg.getViewport({scale:1});const s=Math.min(6000/Math.max(v1.width,v1.height),8);const v=pg.getViewport({scale:s});
+  const v1=pg.getViewport({scale:1});const s=Math.min(max/Math.max(v1.width,v1.height),8);const v=pg.getViewport({scale:s});
   const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
   await pg.render({canvasContext:x,viewport:v}).promise;const blob=await canvasBlob(c,'image/jpeg',.88);return{blob,w:c.width,h:c.height}}
 const canvasBlob=(c,t,q)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('image trop grande pour cet appareil')),t,q));
@@ -146,7 +152,7 @@ async function shrink(f,max=1600){try{const im=await loadImg(f);const s=Math.min
 /* ================= vue plan (annotation) ================= */
 async function planView(p,plid,openId){
   const pl=await get('plans',plid);if(!pl){location.hash='#/p/'+p.id;return}
-  setTop(p.nom,pl.nom,`<a class="btn" href="#/p/${esc(p.id)}/plans">← Plans</a>`);setTabs(p.id,'plans');
+  setTop(p.nom,'Plan '+pl.nom,`<a class="btn" href="#/p/${esc(p.id)}/plans">← Plans</a>`);
   const IW=pl.w,IH=pl.h;let OBS=[],ALL=[],k=1,tx=0,ty=0,fitK=1,adding=false,tmp=null;
   view.innerHTML=`<div class="planv"><section id="vp"><div id="stage"><img src="${burl('plan'+pl.id,pl.blob)}" width="${IW}" height="${IH}" alt=""><div id="pins"></div></div>
   <div class="hint">Touchez le plan à l'emplacement de l'observation</div>
@@ -190,7 +196,7 @@ async function planView(p,plid,openId){
     const list=$('#list');list.innerHTML=listHTML(OBS.filter(vis),p);
     list.querySelectorAll('[data-o]').forEach(li=>li.onclick=()=>{const o=OBS.find(x=>x.id===li.dataset.o);zoomTo(o.x,o.y,win,win*.75);detail(o.id)});
   }
-  async function load(){ALL=await byProj('obs',p.id);OBS=ALL.filter(o=>o.planId===pl.id).sort((a,b)=>a.n-b.n);render()}
+  async function load(){ALL=(await byProj('obs',p.id)).filter(o=>o.kind!=='rem');OBS=ALL.filter(o=>o.planId===pl.id).sort((a,b)=>a.n-b.n);render()}
   function detail(id){const o=OBS.find(x=>x.id===id);if(o)detailDialog(p,pl,o,ALL,load)}
   await load();
   if(openId){const o=OBS.find(x=>x.id===openId);if(o){zoomTo(o.x,o.y,win,win*.75);detail(o.id)}}
@@ -198,8 +204,8 @@ async function planView(p,plid,openId){
 function listHTML(list,p,showPlan,plans){
   if(!list.length)return '<div class="empty">Aucune observation. Touchez « + Observation » puis l\'endroit sur le plan.</div>';
   return list.map(o=>`<li data-o="${esc(o.id)}"><span class="no ${o.statut}">${o.n}</span><div><div class="m">${esc(o.piece||'')}${showPlan&&plans?' · '+esc((plans.find(x=>x.id===o.planId)||{}).nom||'Hors plan'):''} · Lot ${esc(o.lot)} · ${STAT[o.statut]}</div><div class="t">${esc(o.texte)}</div></div>${o.photos&&o.photos[0]?`<img loading="lazy" alt="" src="${burl('ph'+o.id+'_0_'+(o.v||0),o.photos[0])}">`:'<span></span>'}</li>`).join('')}
-const lotEnt=(p,c)=>{const l=p.lots.find(x=>x[0]===c);if(l&&l[2])return l[2];const i=(p.intervenants||[]).find(i=>i.role==='Entreprise'&&(i.lots||'').split(/[,;\s]+/).some(x=>x===c||x.padStart(2,'0')===c));return i?i.societe:''};
-const lotName=(p,c)=>{const l=p.lots.find(x=>x[0]===c);const e=lotEnt(p,c);return l?`Lot ${l[0]} – ${l[1]}${e?' · '+e:''}`:'Lot '+c};
+const lotEnt=(p,c)=>{const l=p.lots.find(x=>x[0]===c);if(l&&l[3]){const k=(p.intervenants||[]).find(i=>i.id===l[3]);if(k)return k.societe||k.contact}if(l&&l[2])return l[2];const i=(p.intervenants||[]).find(i=>i.role==='Entreprise'&&(i.lots||'').split(/[,;\s]+/).some(x=>x===c||x.padStart(2,'0')===c));return i?i.societe:''};
+const lotName=(p,c)=>{if(c==='00')return 'Généralités';const l=p.lots.find(x=>x[0]===c);const e=lotEnt(p,c);return l?`Lot ${l[0]} – ${l[1]}${e?' · '+e:''}`:'Lot '+c};
 function nearestRoom(pl,x,y){if(!pl.rooms||!pl.rooms.length)return '';return pl.rooms.reduce((b,r)=>{const d=(r.x-x)**2+(r.y-y)**2;return d<b.d?{r,d}:b},{r:null,d:Infinity}).r.n}
 
 /* ---------- saisie / modification d'une observation ---------- */
@@ -252,7 +258,7 @@ function detailDialog(p,pl,o,ALL,reload){
 
 /* ================= onglet observations ================= */
 async function obsView(p){
-  const [plans,obs]=await Promise.all([byProj('plans',p.id),byProj('obs',p.id)]);obs.sort((a,b)=>a.n-b.n);
+  const [plans,obs0]=await Promise.all([byProj('plans',p.id),byProj('obs',p.id)]);const obs=obs0.filter(o=>o.kind!=='rem').sort((a,b)=>a.n-b.n);
   view.innerHTML=`<div class="wrap"><div class="panel row" style="margin-bottom:12px">
    <div><label class="l">Recherche</label><input type="text" id="q" placeholder="mot, pièce…"></div>
    <div><label class="l">Plan</label><select id="fp"><option value="">Tous</option>${plans.map(x=>`<option value="${esc(x.id)}">${esc(x.nom)}</option>`).join('')}<option value="__hp">Hors plan</option></select></div>
@@ -267,50 +273,59 @@ async function obsView(p){
   $('#hp').onclick=()=>obsDialog(p,null,null,null,obs,null,async()=>route());
 }
 
-/* ================= onglet projet (infos, intervenants, lots) ================= */
-const ROLES=["Maître d'ouvrage","AMO","Maître d'œuvre","BET","Bureau de contrôle","CSPS","OPC","Entreprise","Concessionnaire","Exploitant / utilisateur","Autre"];
+
+/* ================= informations : projet, contacts, lots ================= */
+const ROLES=["Architecte","Maître d'ouvrage","Assistant à maîtrise d'ouvrage","OPC","BET Structure","BET Fluides","BET Électricité","Économiste","Bureau de contrôle","CSPS","Coordinateur SSI","Directeur d'établissement","Utilisateur / exploitant","Concessionnaire"];
 function settingsView(p){
-  let INT=JSON.parse(JSON.stringify(p.intervenants||[])),LOTS=JSON.parse(JSON.stringify(p.lots||[]));let cover=p.cover||null;
+  let C=JSON.parse(JSON.stringify(p.intervenants)),L=JSON.parse(JSON.stringify(p.lots));let cover=p.cover||null,fond=p.fond||null,dirty=false;
   view.innerHTML=`<div class="wrap">
-  <h2 class="sec" style="margin-top:0">Informations</h2><div class="panel" style="display:grid;gap:12px">
-  <div class="row"><div style="flex:2 1 300px"><label class="l">Nom du projet</label><input type="text" id="sNom" value="${esc(p.nom)}"></div><div><label class="l">N° d'affaire</label><input type="text" id="sNum" value="${esc(p.numero||'')}"></div></div>
-  <div><label class="l">Adresse</label><input type="text" id="sAdr" value="${esc(p.adresse||'')}"></div>
-  <div class="row"><div><label class="l">Type de visite par défaut</label><select id="sVis">${['OPR','Visite de chantier','Levée de réserves','Réception','GPA','Réunion de chantier'].map(v=>`<option ${v===(p.visite||'')?'selected':''}>${v}</option>`).join('')}</select></div><div><label class="l">Date</label><input type="date" id="sDate" value="${esc(p.date||'')}"></div><div><label class="l">Rédacteur</label><input type="text" id="sRed" value="${esc(p.redacteur||'KARAKTER architectes')}"></div></div>
-  <div><label class="l">Photo du projet (couverture des rapports)</label><div class="row" style="align-items:center"><div class="photos" id="sCov" style="flex:0 0 auto"></div><input type="file" id="sCovIn" accept="image/*"></div></div></div>
-  <h2 class="sec">Intervenants</h2><div class="panel"><div id="sInt"></div><button class="btn" id="addInt" style="margin-top:10px">+ Ajouter un intervenant</button></div>
-  <h2 class="sec">Lots</h2><div class="panel"><div id="sLots"></div><button class="btn" id="addLot" style="margin-top:10px">+ Ajouter un lot</button></div>
-  <h2 class="sec">Pièces proposées à la saisie</h2><div class="panel"><textarea id="sPieces" rows="4" placeholder="Une pièce par ligne (facultatif)">${esc((p.pieces||[]).join('\n'))}</textarea></div>
-  <div style="position:sticky;bottom:0;padding:12px 0;background:var(--paper)"><button class="btn red" id="sSave" style="width:100%">Enregistrer le projet</button></div>
-  <h2 class="sec">Plans</h2><div class="panel" id="sPlans"></div>
-  <h2 class="sec">Sauvegarde</h2><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Le fichier .zip contient le projet, ses plans, ses observations, ses rapports et ses photos : sauvegarde, transfert vers une autre tablette (bouton « Importer » de l'accueil) ou envoi pour produire des fiches.</div><button class="btn" id="sExp">Exporter le projet (.zip)</button></div>
-  <h2 class="sec">Zone sensible</h2><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Supprime le projet, ses plans, ses observations et ses photos de cette tablette. Exportez-le d'abord si besoin.</div><button class="btn" id="sDel" style="color:var(--red)">Supprimer le projet</button></div></div>`;
-  const drawCov=()=>{$('#sCov').innerHTML=cover?`<div class="ph"><img src="${URL.createObjectURL(cover)}" alt=""><button class="x" id="covX" aria-label="Retirer">×</button></div>`:'';if($('#covX'))$('#covX').onclick=()=>{cover=null;drawCov()}};drawCov();
-  $('#sCovIn').onchange=async()=>{const f=$('#sCovIn').files[0];if(f)cover=await shrink(f,1800);drawCov()};
-  const ents=()=>INT.filter(i=>i.role==='Entreprise'&&i.societe).map(i=>i.societe);
-  function drawInt(){
-    $('#sInt').innerHTML=INT.length?INT.map((it,i)=>`<div class="irow" data-i="${i}" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 46px;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);align-items:end">
-      <div><label class="l">Rôle</label><select data-f="role">${ROLES.map(r=>`<option ${r===it.role?'selected':''}>${esc(r)}</option>`).join('')}</select></div>
-      <div><label class="l">Société</label><input type="text" data-f="societe" value="${esc(it.societe||'')}"></div>
-      <div><label class="l">Représentant</label><input type="text" data-f="contact" value="${esc(it.contact||'')}"></div>
-      <div style="grid-row:1/3;grid-column:4;align-self:center"><button class="btn" data-del aria-label="Retirer" style="width:46px;padding:0">✕</button></div>
-      <div><label class="l">Téléphone</label><input type="text" data-f="tel" inputmode="tel" value="${esc(it.tel||'')}"></div>
-      <div><label class="l">E-mail</label><input type="text" data-f="email" inputmode="email" value="${esc(it.email||'')}"></div>
-      <div><label class="l">Lot(s)</label><input type="text" data-f="lots" placeholder="ex. 03, 04" value="${esc(it.lots||'')}"></div></div>`).join(''):'<div class="empty">Aucun intervenant</div>';
-    $('#sInt').querySelectorAll('.irow').forEach(r=>{const it=INT[+r.dataset.i];r.querySelectorAll('[data-f]').forEach(f=>f.oninput=()=>{it[f.dataset.f]=f.value;if(f.dataset.f==='role'||f.dataset.f==='societe')drawLots()});r.querySelector('[data-del]').onclick=()=>{INT.splice(+r.dataset.i,1);drawInt();drawLots()}})}
-  function drawLots(){
-    $('#sLots').innerHTML=`<datalist id="dlEnt">${ents().map(e=>`<option value="${esc(e)}">`).join('')}</datalist>`+(LOTS.length?LOTS.map((l,i)=>`<div class="lrow" data-i="${i}" style="display:grid;grid-template-columns:70px minmax(0,2fr) minmax(0,1.4fr) auto;gap:8px;padding:6px 0;align-items:center">
-      <input type="text" data-f="0" value="${esc(l[0])}" aria-label="N°"><input type="text" data-f="1" value="${esc(l[1])}" aria-label="Intitulé"><input type="text" data-f="2" list="dlEnt" value="${esc(l[2]||'')}" placeholder="Entreprise" aria-label="Entreprise"><button class="btn" data-del aria-label="Retirer">✕</button></div>`).join(''):'<div class="empty">Aucun lot</div>');
-    $('#sLots').querySelectorAll('.lrow').forEach(r=>{const l=LOTS[+r.dataset.i];r.querySelectorAll('[data-f]').forEach(f=>f.oninput=()=>{l[+f.dataset.f]=f.value});r.querySelector('[data-del]').onclick=()=>{LOTS.splice(+r.dataset.i,1);drawLots()}})}
-  drawInt();drawLots();
-  $('#addInt').onclick=()=>{INT.push({id:uid('i'),role:'Entreprise',societe:'',contact:'',tel:'',email:'',lots:''});drawInt();const r=$('#sInt').lastElementChild;if(r)r.scrollIntoView({block:'center'})};
-  $('#addLot').onclick=()=>{const n=LOTS.reduce((m,l)=>Math.max(m,parseInt(l[0])||0),0)+1;LOTS.push([String(n).padStart(2,'0'),'','']);drawLots()};
-  $('#sSave').onclick=async()=>{
-    for(const it of INT){if(it.role==='Entreprise'&&it.societe&&it.lots)for(const c of it.lots.split(/[,;\s]+/).filter(Boolean)){const l=LOTS.find(x=>x[0]===c.padStart(2,'0')||x[0]===c);if(l&&!l[2])l[2]=it.societe}}
-    Object.assign(p,{nom:$('#sNom').value.trim()||p.nom,numero:$('#sNum').value.trim(),adresse:$('#sAdr').value.trim(),visite:$('#sVis').value,date:$('#sDate').value,redacteur:$('#sRed').value.trim(),cover,intervenants:INT.filter(i=>i.societe||i.contact),lots:LOTS.filter(l=>l[0]||l[1]),pieces:$('#sPieces').value.split('\n').map(s=>s.trim()).filter(Boolean)});
-    p.moa=(p.intervenants.find(i=>i.role==="Maître d'ouvrage")||{}).societe||p.moa||'';
-    await put('projects',p);dropUrl('cov'+p.id);toast('Projet enregistré');route()};
+  <div class="sec2">Informations du projet</div><div class="panel infog">
+   <div style="display:grid;gap:12px">
+    <div><label class="l">Nom *</label><input type="text" id="sNom" value="${esc(p.nom)}"></div>
+    <div><label class="l">Adresse</label><input type="text" id="sAdr" value="${esc(p.adresse||'')}"></div>
+    <div class="row"><div><label class="l">Type de construction</label><input type="text" id="sType" value="${esc(p.typeConstr||'')}"></div><div><label class="l">N° d'affaire</label><input type="text" id="sNum" value="${esc(p.numero||'')}"></div><div><label class="l">Rédacteur des rapports</label><input type="text" id="sRed" value="${esc(p.redacteur||'KARAKTER architectes')}"></div></div>
+    <label class="sw"><input type="checkbox" id="sLiv" ${p.livre?'checked':''}><span></span> Projet livré</label>
+   </div>
+   <div class="covbox" id="sCov" title="Photo du projet"></div></div>
+  <div class="sec2">Contacts du projet <button class="btn red round" id="addC" aria-label="Ajouter un contact">+</button></div>
+  <div class="panel tbl"><table class="t" id="tC"><thead><tr><th>Rôle</th><th>Contact</th><th>Société</th><th>E-mail</th><th>Téléphone</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="sec2">Lots de travaux <button class="btn red round" id="addL" aria-label="Ajouter un lot">+</button></div>
+  <div class="panel tbl"><table class="t" id="tL"><thead><tr><th>Couleur</th><th>#</th><th>Lot de travaux</th><th>Entreprise (contact)</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="sec2">Pièces proposées à la saisie</div><div class="panel"><textarea id="sPieces" rows="3" placeholder="Une pièce par ligne (facultatif)">${esc(p.pieces.join('\n'))}</textarea></div>
+  <div class="sec2">Fond de page des rapports</div><div class="panel row" style="align-items:center"><div style="flex:3 1 240px;font-size:14px;color:var(--mute)" id="fondTxt"></div><input type="file" id="sFond" accept="application/pdf,image/*" style="flex:1 1 200px"><button class="btn" id="fondDef" style="flex:0 0 auto">Fond KARAKTER</button></div>
+  <div class="savebar"><span id="dirty"></span><button class="btn red" id="sSave">Enregistrer</button></div>
+  <div class="sec2">Plans</div><div class="panel" id="sPlans"></div>
+  <div class="sec2">Sauvegarde</div><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Le .zip contient tout le projet (plans, visites, observations, remarques, photos) : sauvegarde, transfert vers une autre tablette (« Importer » sur l'accueil) ou envoi pour traitement.</div><button class="btn" id="sExp">Exporter le projet (.zip)</button></div>
+  <div class="sec2">Zone sensible</div><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Supprime le projet et toutes ses données de cette tablette.</div><button class="btn" id="sDel" style="color:var(--red)">Supprimer le projet</button></div></div>`;
+  const mark=()=>{dirty=true;$('#dirty').textContent='Modifications non enregistrées'};
+  view.querySelectorAll('input,textarea').forEach(i=>i.addEventListener('input',mark));
+  const drawCov=()=>{$('#sCov').innerHTML=cover?`<img src="${URL.createObjectURL(cover)}" alt=""><button class="x" id="covX" aria-label="Retirer la photo">×</button>`:`<label class="covadd">Ajouter une photo du projet<input type="file" id="covIn" accept="image/*" hidden></label>`;
+    if($('#covX'))$('#covX').onclick=()=>{cover=null;mark();drawCov()};if($('#covIn'))$('#covIn').onchange=async()=>{const f=$('#covIn').files[0];if(f){cover=await shrink(f,1800);mark();drawCov()}}};drawCov();
+  const drawFond=()=>{$('#fondTxt').textContent=fond?'Fond personnalisé importé pour ce projet.':'Fond KARAKTER (logo en tête, coordonnées en pied de page).'};drawFond();
+  $('#sFond').onchange=async()=>{const f=$('#sFond').files[0];if(!f)return;try{fond=f.type==='application/pdf'?(await pdfToImage(f,1,1400)).blob:await shrink(f,1800);mark();drawFond()}catch(e){toast('Fond illisible : '+e.message)}};
+  $('#fondDef').onclick=()=>{fond=null;mark();drawFond()};
+  const roleDL=`<datalist id="dlRole">${ROLES.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>`;
+  function drawC(){const tb=$('#tC tbody');tb.innerHTML=C.map((c,i)=>`<tr data-i="${i}"><td><input type="text" data-f="role" list="dlRole" value="${esc(c.role)}"></td><td><input type="text" data-f="contact" value="${esc(c.contact)}"></td><td><input type="text" data-f="societe" value="${esc(c.societe)}"></td><td><input type="text" data-f="email" inputmode="email" value="${esc(c.email)}"></td><td><input type="text" data-f="tel" inputmode="tel" value="${esc(c.tel)}"></td><td class="act"><button class="ib" data-up aria-label="Monter">↑</button><button class="ib" data-dn aria-label="Descendre">↓</button><button class="ib del" data-del aria-label="Supprimer">🗑</button></td></tr>`).join('')+(C.length?'':'<tr><td colspan="6" class="empty">Aucun contact</td></tr>');
+    if(!$('#dlRole'))tb.closest('table').insertAdjacentHTML('afterend',roleDL);
+    tb.querySelectorAll('tr[data-i]').forEach(r=>{const i=+r.dataset.i,c=C[i];r.querySelectorAll('[data-f]').forEach(f=>f.oninput=()=>{c[f.dataset.f]=f.value;mark();if(f.dataset.f!=='email'&&f.dataset.f!=='tel')drawLsel()});
+      r.querySelector('[data-up]').onclick=()=>{if(i>0){[C[i-1],C[i]]=[C[i],C[i-1]];mark();drawC()}};r.querySelector('[data-dn]').onclick=()=>{if(i<C.length-1){[C[i+1],C[i]]=[C[i],C[i+1]];mark();drawC()}};
+      r.querySelector('[data-del]').onclick=async()=>{if(await confirmBox('Retirer '+(cLabel(c)||'ce contact')+' ?','Il ne figurera plus dans les présences des prochaines visites.','Retirer')){C.splice(i,1);L.forEach(l=>{if(l[3]===c.id)l[3]=''});mark();drawC();drawL()}}})}
+  const opts=sel=>`<option value="">—</option>`+C.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(cLabel(c)||c.role)}</option>`).join('');
+  function drawLsel(){$('#tL').querySelectorAll('select[data-c]').forEach(s=>{const i=+s.closest('tr').dataset.i;s.innerHTML=opts(L[i][3])})}
+  function drawL(){const tb=$('#tL tbody');tb.innerHTML=L.map((l,i)=>`<tr data-i="${i}"><td style="width:60px"><input type="color" data-k="4" value="${esc(l[4])}" aria-label="Couleur"></td><td style="width:70px"><input type="text" data-k="0" value="${esc(l[0])}"></td><td><input type="text" data-k="1" value="${esc(l[1])}"></td><td><select data-c>${opts(l[3])}</select></td><td class="act"><button class="ib del" data-del aria-label="Supprimer">🗑</button></td></tr>`).join('')+(L.length?'':'<tr><td colspan="5" class="empty">Aucun lot</td></tr>');
+    tb.querySelectorAll('tr[data-i]').forEach(r=>{const l=L[+r.dataset.i];r.querySelectorAll('[data-k]').forEach(f=>f.oninput=()=>{l[+f.dataset.k]=f.value;mark()});r.querySelector('[data-c]').onchange=e=>{l[3]=e.target.value;const c=contactOf({intervenants:C},l[3]);l[2]=c?c.societe:'';mark()};
+      r.querySelector('[data-del]').onclick=async()=>{if(await confirmBox('Supprimer le lot '+l[0]+' ?','Les observations et remarques de ce lot restent, sans lot associé.')){L.splice(+r.dataset.i,1);mark();drawL()}}})}
+  drawC();drawL();
+  $('#addC').onclick=()=>{C.push({id:uid('i'),role:'',contact:'',societe:'',email:'',tel:'',lots:''});mark();drawC();const r=$('#tC tbody').lastElementChild;r.querySelector('input').focus()};
+  $('#addL').onclick=()=>{const n=L.reduce((m,l)=>Math.max(m,parseInt(l[0])||0),0)+1;L.push([String(n).padStart(2,'0'),'','','',LOTCOL[L.length%LOTCOL.length]]);mark();drawL();$('#tL tbody').lastElementChild.querySelector('[data-k="1"]').focus()};
+  const save=async()=>{for(const l of L){const c=C.find(x=>x.id===l[3]);if(c){l[2]=c.societe;c.lots=l[0]}}
+    Object.assign(p,{nom:$('#sNom').value.trim()||p.nom,adresse:$('#sAdr').value.trim(),typeConstr:$('#sType').value.trim(),numero:$('#sNum').value.trim(),redacteur:$('#sRed').value.trim(),livre:$('#sLiv').checked,cover,fond,intervenants:C.filter(c=>c.role||c.contact||c.societe),lots:L.filter(l=>l[0]||l[1]),pieces:$('#sPieces').value.split('\n').map(s=>s.trim()).filter(Boolean)});
+    p.moa=(p.intervenants.find(i=>/ouvrage/i.test(i.role)&&!/assist/i.test(i.role))||{}).societe||p.moa||'';
+    await put('projects',p);dropUrl('cov'+p.id);dirty=false;$('#dirty').textContent='';toast('Projet enregistré');setTop(p.nom,p.adresse||'')};
+  $('#sSave').onclick=save;
+  leaveView=()=>{if(dirty)save()};
   $('#sExp').onclick=()=>exportZip(p);
-  $('#sDel').onclick=async()=>{if(!await confirmBox('Supprimer le projet « '+p.nom+' » ?','Toutes les observations, rapports et photos de ce projet seront effacés de la tablette.'))return;
+  $('#sDel').onclick=async()=>{if(!await confirmBox('Supprimer le projet « '+p.nom+' » ?','Toutes les visites, observations, remarques et photos de ce projet seront effacées de la tablette.'))return;dirty=false;
     for(const o of await byProj('obs',p.id))await del('obs',o.id);for(const pl of await byProj('plans',p.id))await del('plans',pl.id);await del('projects',p.id);location.hash='#/';toast('Projet supprimé')};
   (async()=>{const plans=(await byProj('plans',p.id)).sort((a,b)=>(a.ordre||0)-(b.ordre||0));
     $('#sPlans').innerHTML=plans.length?`<table class="t">${plans.map(pl=>`<tr><td><input type="text" data-n="${esc(pl.id)}" value="${esc(pl.nom)}"></td><td style="width:1%"><button class="btn" data-d="${esc(pl.id)}">Supprimer</button></td></tr>`).join('')}</table>`:'<div class="empty">Aucun plan</div>';
@@ -318,13 +333,12 @@ function settingsView(p){
     $('#sPlans').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const pl=plans.find(x=>x.id===b.dataset.d);const n=(await byProj('obs',p.id)).filter(o=>o.planId===pl.id);
       if(!await confirmBox('Supprimer le plan « '+pl.nom+' » ?',n.length+' observation(s) de ce plan seront aussi supprimées.'))return;for(const o of n)await del('obs',o.id);await del('plans',pl.id);dropUrl('plan'+pl.id);route()})})();
 }
-
 /* ================= export / import ================= */
 const ext=b=>(b&&b.type||'').includes('png')?'png':(b&&b.type||'').includes('webp')?'webp':'jpg';
 async function exportZip(p){
   toast('Préparation de l\'export…',8000);
   const z=new JSZip();const plans=await byProj('plans',p.id),obs=await byProj('obs',p.id);
-  const pj={...p};delete pj.cover;if(p.cover){z.file('cover.jpg',p.cover);pj.coverFile='cover.jpg'}
+  const pj={...p};delete pj.cover;delete pj.fond;if(p.cover){z.file('cover.jpg',p.cover);pj.coverFile='cover.jpg'}if(p.fond){z.file('fond.jpg',p.fond);pj.fondFile='fond.jpg'}
   const P={format:'karakter-chantier-1',export:new Date().toISOString(),project:pj,plans:[],obs:[]};
   for(const pl of plans){const f=`plans/${pl.id}.${ext(pl.blob)}`;z.file(f,pl.blob);const c={...pl};delete c.blob;c.file=f;P.plans.push(c)}
   for(const o of obs.sort((a,b)=>a.n-b.n)){const c={...o};c.photos=(o.photos||[]).map((b,i)=>{const f=`photos/${String(o.n).padStart(3,'0')}_${i+1}.jpg`;z.file(f,b);return f});P.obs.push(c)}
@@ -346,133 +360,210 @@ function importZip(){
     if(!P.project)throw new Error('fichier non reconnu');
     if(await get('projects',P.project.id)&&!await confirmBox('Remplacer le projet « '+P.project.nom+' » ?','Ce projet existe déjà sur cette tablette. Il sera remplacé par le contenu du fichier.','Remplacer'))return;
     for(const o of await byProj('obs',P.project.id))await del('obs',o.id);for(const pl of await byProj('plans',P.project.id)){await del('plans',pl.id);dropUrl('plan'+pl.id)}
-    if(P.project.coverFile&&z.file(P.project.coverFile)){P.project.cover=new Blob([await z.file(P.project.coverFile).async('blob')],{type:'image/jpeg'})}delete P.project.coverFile;await put('projects',P.project);
+    if(P.project.coverFile&&z.file(P.project.coverFile)){P.project.cover=new Blob([await z.file(P.project.coverFile).async('blob')],{type:'image/jpeg'})}delete P.project.coverFile;if(P.project.fondFile&&z.file(P.project.fondFile)){P.project.fond=new Blob([await z.file(P.project.fondFile).async('blob')],{type:'image/jpeg'})}delete P.project.fondFile;await put('projects',P.project);
     for(const pl of P.plans){const b=await z.file(pl.file).async('blob');const c={...pl,blob:new Blob([b],{type:'image/'+(pl.file.endsWith('png')?'png':pl.file.endsWith('webp')?'webp':'jpeg')})};delete c.file;await put('plans',c)}
     for(const o of P.obs){const ph=[];for(const fp of o.photos||[]){const b=await z.file(fp).async('blob');ph.push(new Blob([b],{type:'image/jpeg'}))}await put('obs',{...o,photos:ph})}
     toast('Projet importé');location.hash='#/p/'+P.project.id;route()}catch(e){toast('Import impossible : '+e.message)}};
   i.click();
 }
 
-/* ================= rapports ================= */
-const PRES={P:'Présent',A:'Absent',E:'Excusé','':'—'};
-function reportsList(p){
-  const R=(p.reports||[]).slice().sort((a,b)=>b.n-a.n);
-  view.innerHTML=`<div class="wrap"><div class="grid">${R.map(r=>`<button class="card" data-r="${esc(r.id)}"><h3>Rapport n°${r.n} - ${esc(r.type)}</h3><div class="meta">${isoFr(r.date)}${r.lot?' · Lot '+esc(r.lot):' · Tous lots'}</div><div class="meta">${esc((r.remarques||'').slice(0,90))}</div></button>`).join('')}
-   <button class="card add" id="rNew">+ Nouveau rapport</button></div>
-   <div class="panel" style="margin-top:16px;font-size:14px;color:var(--mute)">Chaque rapport est numéroté et conservé : vous le régénérez à tout moment, les statuts des observations étant mis à jour. Il comprend une page de garde, la feuille de présence des intervenants, les remarques générales, la synthèse par lot, les plans repérés, les observations (sur plan et hors plan) et, si besoin, un cadre de signatures.</div></div>`;
-  view.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>location.hash=`#/p/${p.id}/rapport/${b.dataset.r}`);
-  $('#rNew').onclick=async()=>{const n=(p.reports||[]).reduce((m,r)=>Math.max(m,r.n),0)+1;const last=(p.reports||[]).slice().sort((a,b)=>b.n-a.n)[0];
-    const r={id:uid('r'),n,type:p.visite||'Visite de chantier',date:today(),lot:'',statut:'ouv',presences:last?{...last.presences}:{},diffusion:last?{...last.diffusion}:Object.fromEntries((p.intervenants||[]).map(i=>[i.id,true])),remarques:'',signatures:(p.visite||'')==='OPR',cree:Date.now()};
-    p.reports=[...(p.reports||[]),r];await put('projects',p);location.hash=`#/p/${p.id}/rapport/${r.id}`};
+
+/* ================= remarques (compte rendu par lot) ================= */
+const RSTAT=['À faire','Urgent','Rappel','En cours','Pour information','Fait'];
+const chapters=p=>[['00','Généralités'],...p.lots];
+const chapName=(p,c)=>c==='00'?'Généralités':lotName(p,c);
+const remOpen=r=>!r.termine;
+function remDialog(p,r,defaults,onSaved){
+  const isNew=!r;r=r||{id:uid('m'),projectId:p.id,kind:'rem',planId:null,lot:'00',texte:'',assigne:'',pose:today(),limite:'',termine:'',rstat:'À faire',style:'normal',photos:[],cree:Date.now(),...defaults};
+  let photos=[...(r.photos||[])];
+  dlg(`<div class="dh"><h2>${isNew?'Nouvelle remarque':'Remarque'}</h2><button class="btn" data-close aria-label="Fermer">✕</button></div><div class="db">
+  <div><label class="l">Description</label><textarea id="mT" rows="4">${esc(r.texte)}</textarea></div>
+  <div class="row"><div><label class="l">Chapitre (lot)</label><select id="mL">${chapters(p).map(l=>`<option value="${esc(l[0])}" ${l[0]===r.lot?'selected':''}>${esc(l[0])} - ${esc(l[1])}</option>`).join('')}</select></div>
+  <div><label class="l">Assigné à</label><select id="mA"><option value="">—</option>${p.intervenants.map(c=>`<option value="${esc(c.id)}" ${c.id===r.assigne?'selected':''}>${esc(cLabel(c)||c.role)}</option>`).join('')}</select></div></div>
+  <div class="row"><div><label class="l">Date de pose</label><input type="date" id="mP" value="${esc(r.pose)}"></div><div><label class="l">Date limite (pour le)</label><input type="date" id="mD" value="${esc(r.limite)}"></div></div>
+  <div class="row"><div><label class="l">Statut</label><select id="mS">${RSTAT.map(s=>`<option ${s===r.rstat?'selected':''}>${s}</option>`).join('')}</select></div><div><label class="l">Style</label><select id="mY"><option value="normal">Normal</option><option value="important" ${r.style==='important'?'selected':''}>Important (en rouge)</option></select></div></div>
+  <div class="row" style="align-items:center"><label class="sw"><input type="checkbox" id="mF" ${r.termine?'checked':''}><span></span> Terminé</label><div><label class="l">Terminée le</label><input type="date" id="mFd" value="${esc(r.termine)}"></div></div>
+  <div><label class="l">Photos</label><div class="photos" id="mPh"></div><input type="file" id="mIn" accept="image/*" multiple style="margin-top:8px"></div></div>
+  <div class="df">${isNew?'':'<button class="btn left" id="mDel" style="color:var(--red)">Supprimer</button>'}<button class="btn" data-close>Annuler</button><button class="btn red" id="mOk">Enregistrer</button></div>`);
+  const dp=()=>{$('#mPh').innerHTML=photos.map((b,i)=>`<div class="ph"><img src="${URL.createObjectURL(b)}" alt=""><button class="x" data-i="${i}" aria-label="Retirer">×</button></div>`).join('');D.querySelectorAll('#mPh .x').forEach(x=>x.onclick=()=>{photos.splice(+x.dataset.i,1);dp()})};dp();
+  $('#mIn').onchange=async()=>{for(const f of $('#mIn').files)photos.push(await shrink(f));$('#mIn').value='';dp()};
+  $('#mF').onchange=()=>{if($('#mF').checked&&!$('#mFd').value)$('#mFd').value=today();if(!$('#mF').checked)$('#mFd').value='';if($('#mF').checked)$('#mS').value='Fait'};
+  $('#mS').onchange=()=>{if($('#mS').value==='Fait'){$('#mF').checked=true;if(!$('#mFd').value)$('#mFd').value=today()}};
+  setTimeout(()=>{if(isNew)$('#mT').focus()},50);
+  $('#mOk').onclick=async()=>{const t=$('#mT').value.trim();if(!t){$('#mT').focus();return}
+    Object.assign(r,{texte:t,lot:$('#mL').value,assigne:$('#mA').value,pose:$('#mP').value||today(),limite:$('#mD').value,rstat:$('#mS').value,style:$('#mY').value,termine:$('#mF').checked?($('#mFd').value||today()):'',photos,v:(r.v||0)+1});
+    if(!r.assigne){const l=p.lots.find(x=>x[0]===r.lot);if(l&&l[3])r.assigne=l[3]}
+    await put('obs',r);closeDlg();toast('Remarque enregistrée');onSaved&&onSaved()};
+  if($('#mDel'))$('#mDel').onclick=async()=>{closeDlg();if(await confirmBox('Supprimer cette remarque ?',r.texte.slice(0,120))){await del('obs',r.id);onSaved&&onSaved()}};
 }
-function reportEdit(p,rid){
-  const r=(p.reports||[]).find(x=>x.id===rid);if(!r){location.hash=`#/p/${p.id}/rapport`;return}
-  r.presences=r.presences||{};r.diffusion=r.diffusion||{};
-  const I=p.intervenants||[];
-  view.innerHTML=`<div class="wrap"><a class="btn ghost" href="#/p/${esc(p.id)}/rapport" style="padding-left:0">← Tous les rapports</a>
-  <div class="panel" style="display:grid;gap:12px;margin-top:6px">
-   <div class="row"><div style="flex:0 0 110px"><label class="l">N°</label><input type="text" id="rN" value="${r.n}" inputmode="numeric"></div><div><label class="l">Type</label><select id="rTy">${['OPR','Visite de chantier','Levée de réserves','Réception','GPA','Réunion de chantier'].map(v=>`<option ${v===r.type?'selected':''}>${v}</option>`).join('')}</select></div><div><label class="l">Date</label><input type="date" id="rD" value="${esc(r.date)}"></div></div>
-   <div class="row"><div><label class="l">Lot</label><select id="rL"><option value="">Tous les lots</option>${p.lots.map(l=>`<option value="${esc(l[0])}" ${l[0]===r.lot?'selected':''}>${esc(l[0])} – ${esc(l[1])}${l[2]?' ('+esc(l[2])+')':''}</option>`).join('')}</select></div>
-   <div><label class="l">Observations reprises</label><select id="rS"><option value="ouv" ${r.statut==='ouv'?'selected':''}>À lever + en cours</option><option value="" ${!r.statut?'selected':''}>Toutes</option><option value="levee" ${r.statut==='levee'?'selected':''}>Levées</option></select></div>
-   <div style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="rSig" ${r.signatures?'checked':''} style="width:24px;height:24px"><label for="rSig" style="font-weight:600">Cadre de signatures (PV)</label></div></div></div>
-  <h2 class="sec">Présence et diffusion</h2><div class="panel">${I.length?`<table class="t"><tr><th>Intervenant</th><th>Présence</th><th style="width:1%">Diffusion</th></tr>${I.map(i=>`<tr><td><b>${esc(i.societe)}</b><br><span style="font-size:12px;color:var(--mute)">${esc(i.role)}${i.lots?' · lot '+esc(i.lots):''}${i.contact?' · '+esc(i.contact):''}</span></td><td><div class="seg" data-i="${esc(i.id)}">${['P','A','E',''].map(k=>`<button type="button" data-k="${k}" class="${(r.presences[i.id]||'')===k?'on':''}">${k?PRES[k]:'—'}</button>`).join('')}</div></td><td style="text-align:center"><input type="checkbox" data-d="${esc(i.id)}" ${r.diffusion[i.id]?'checked':''} style="width:24px;height:24px"></td></tr>`).join('')}</table>`:`<div class="empty">Aucun intervenant : ajoutez-les dans l'onglet <a href="#/p/${esc(p.id)}/reglages">Projet</a>.</div>`}</div>
-  <h2 class="sec">Remarques générales</h2><div class="panel"><textarea id="rRem" rows="7" placeholder="Ex. : Les OPR se sont déroulées en présence de… Les réserves ci-après sont à lever avant le …">${esc(r.remarques||'')}</textarea></div>
-  <div class="row" style="margin-top:14px"><button class="btn red" id="rGo">Enregistrer et générer le PDF</button><button class="btn" id="rAll">Un PDF par entreprise (.zip)</button><button class="btn" id="rDel" style="color:var(--red);flex:0 0 auto">Supprimer</button></div><div id="rMsg" style="font-size:13px;color:var(--mute);margin-top:8px"></div></div>`;
-  view.querySelectorAll('.seg[data-i]').forEach(s=>s.querySelectorAll('button').forEach(b=>b.onclick=()=>{r.presences[s.dataset.i]=b.dataset.k;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}));
-  view.querySelectorAll('[data-d]').forEach(c=>c.onchange=()=>{r.diffusion[c.dataset.d]=c.checked});
-  const save=async()=>{Object.assign(r,{n:parseInt($('#rN').value)||r.n,type:$('#rTy').value,date:$('#rD').value,lot:$('#rL').value,statut:$('#rS').value,signatures:$('#rSig').checked,remarques:$('#rRem').value});await put('projects',p)};
-  const nm=lot=>`${fsafe(p.nom)}_Rapport${r.n}${lot?'_lot'+lot:''}_${r.date||today()}.pdf`;
-  $('#rGo').onclick=async()=>{await save();const m=$('#rMsg');m.textContent='Génération…';try{const {blob}=await buildReport(p,r,r.lot);m.textContent='';deliver(blob,nm(r.lot),'application/pdf')}catch(e){console.error(e);m.textContent='Échec : '+e.message}};
-  $('#rAll').onclick=async()=>{await save();const z=new JSZip();let c=0;const m=$('#rMsg');
-    try{for(const l of p.lots){m.textContent='Lot '+l[0]+'…';const {blob,n}=await buildReport(p,r,l[0],true);if(n){z.file(nm(l[0]),blob);c++}}
-      if(!c){m.textContent='Aucune observation pour ce choix.';return}m.textContent='';deliver(await z.generateAsync({type:'blob'}),`Rapport${r.n}_par_entreprise_${r.date||today()}.zip`,'application/zip')}catch(e){m.textContent='Échec : '+e.message}};
-  $('#rDel').onclick=async()=>{if(!await confirmBox('Supprimer le rapport n°'+r.n+' ?','Les observations ne sont pas supprimées.'))return;p.reports=p.reports.filter(x=>x.id!==r.id);await put('projects',p);location.hash=`#/p/${p.id}/rapport`};
+function remTable(p,list,opts={}){
+  if(!list.length)return '<div class="empty">Aucune remarque.</div>';
+  const by={};for(const r of list)(by[r.lot]=by[r.lot]||[]).push(r);
+  return Object.keys(by).sort((a,b)=>a.localeCompare(b,'fr',{numeric:true})).map(c=>{const l=p.lots.find(x=>x[0]===c);
+    return `<div class="rgrp"><div class="rhd"><span class="dot" style="background:${esc(l?l[4]:'#888')}"></span>${esc(c==='00'?'Généralités':(l?`${parseInt(l[0])||l[0]} - ${l[1]}`:'Lot '+c).toUpperCase())}${l&&l[2]?` <span class="ent">${esc(l[2])}</span>`:''}</div>
+    ${by[c].sort((a,b)=>(a.pose||'').localeCompare(b.pose||'')).map(r=>`<div class="rrow ${r.style==='important'?'imp':''} ${r.termine?'done':''}" data-m="${esc(r.id)}"><span class="rd">${isoFr(r.pose)}</span><span class="rt">${esc(r.texte)}${(r.photos||[]).length?` <span class="pill n">📷 ${r.photos.length}</span>`:''}${r.assigne&&contactOf(p,r.assigne)?`<br><small>→ ${esc(cLabel(contactOf(p,r.assigne)))}</small>`:''}</span><span class="rl">${r.limite?isoFr(r.limite):''}</span><span class="rs">${r.termine?'Fait le '+isoFr(r.termine):esc(r.rstat)}</span></div>`).join('')}</div>`}).join('');
 }
-const pdfTxt=s=>String(s??'').replace(/œ/g,'oe').replace(/Œ/g,'OE').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/–|—/g,'-').replace(/…/g,'...').replace(/[^\x00-\xFF\n]/g,'');
-let LOGO=null;
+async function remView(p){
+  view.innerHTML=`<div class="wrap"><div class="row" style="align-items:end;margin-bottom:12px">
+   <div><label class="l">Recherche</label><input type="text" id="q"></div>
+   <div><label class="l">Chapitre</label><select id="fl"><option value="">Tous</option>${chapters(p).map(l=>`<option value="${esc(l[0])}">${esc(l[0])} - ${esc(l[1])}</option>`).join('')}</select></div>
+   <div><label class="l">Afficher</label><select id="fs"><option value="ouv">En cours</option><option value="">Toutes</option><option value="fait">Terminées</option></select></div>
+   <button class="btn red" id="add" style="flex:0 0 auto">+ Remarque</button></div>
+   <div class="panel" style="padding:0" id="list"></div></div>`;
+  let R=[];
+  const draw=()=>{const q=$('#q').value.toLowerCase(),fl=$('#fl').value,fs=$('#fs').value;
+    const L=R.filter(r=>(!fl||r.lot===fl)&&(!fs||(fs==='ouv'?remOpen(r):!remOpen(r)))&&(!q||r.texte.toLowerCase().includes(q)));
+    $('#list').innerHTML=remTable(p,L);$('#list').querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>remDialog(p,R.find(x=>x.id===e.dataset.m),null,load))};
+  const load=async()=>{R=(await byProj('obs',p.id)).filter(o=>o.kind==='rem');draw()};
+  ['q','fl','fs'].forEach(i=>$('#'+i).oninput=draw);$('#add').onclick=()=>remDialog(p,null,{lot:$('#fl').value||'00'},load);await load();
+}
+
+/* ================= visites (réunions, OPR…) ================= */
+const PHASES=['Suivi de chantier','OPR','Levée de réserves','Réception','GPA','Études'];
+const PRES={P:'Présent',A:'Absent',E:'Excusé',R:'Retard','':'—'};
+async function newVisite(p){
+  const V=p.reports.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));const last=V[V.length-1];
+  const n=p.reports.reduce((m,r)=>Math.max(m,r.n||0),0)+1;
+  const v=normV({id:uid('r'),n,date:last&&last.prochaine&&last.prochaine.date?last.prochaine.date:today(),objet:last?last.objet:'Réunion de chantier',phase:last?last.phase:'Suivi de chantier',planId:last?last.planId:'',notes:'',
+    convoques:last?Object.fromEntries(Object.entries(last.prochaine.conv||{}).filter(([k,x])=>x&&x.on).map(([k])=>[k,true])):{},presences:{},penalites:{},diffusion:last?{...last.diffusion}:Object.fromEntries(p.intervenants.map(i=>[i.id,true])),prochaine:{date:'',heure:last?last.prochaine.heure:'09:00',conv:{}},signatures:false,inclObs:true,inclRem:true,cree:Date.now()});
+  p.reports.push(v);await put('projects',p);return v;
+}
+async function visitesView(p,vid){
+  const V=()=>p.reports.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.n-a.n);
+  if(!vid&&V().length&&innerWidth>820){location.replace(`#/p/${p.id}/visites/${V()[0].id}`);return}
+  const plans=(await byProj('plans',p.id)).sort((a,b)=>(a.ordre||0)-(b.ordre||0));
+  view.innerHTML=`<div class="split"><aside class="vlist"><div class="vlh"><b>Visites</b><button class="btn red" id="vNew">+ Visite</button></div><div id="vItems"></div></aside><section class="vdet" id="vDet"></section></div>`;
+  const items=()=>{$('#vItems').innerHTML=V().map(v=>`<a class="vit ${v.id===vid?'on':''}" href="#/p/${esc(p.id)}/visites/${esc(v.id)}"><b>${isoFr(v.date)}</b><span>${esc(v.objet)} · n°${v.n}</span><small>${esc((plans.find(x=>x.id===v.planId)||{}).nom||'')}${v.phase?' · '+esc(v.phase):''}</small></a>`).join('')||'<div class="empty">Aucune visite.<br>Touchez « + Visite » pour créer la première réunion.</div>'};items();
+  $('#vNew').onclick=async()=>{const v=await newVisite(p);location.hash=`#/p/${p.id}/visites/${v.id}`};
+  const v=p.reports.find(x=>x.id===vid);const det=$('#vDet');
+  if(!v){det.innerHTML=V().length?'<div class="empty">Choisissez une visite.</div>':'';if(innerWidth<=820)det.hidden=true;return}
+  if(innerWidth<=820)$('.vlist').hidden=true;
+  let tm;const save=()=>{clearTimeout(tm);tm=setTimeout(async()=>{await put('projects',p);items()},400)};
+  const I=p.intervenants;
+  det.innerHTML=`<a class="btn ghost back" href="#/p/${esc(p.id)}/visites/">← Visites</a>
+  <div class="row"><div><label class="l">Date de la visite *</label><input type="date" id="vD" value="${esc(v.date)}"></div><div><label class="l">Objet de la visite</label><input type="text" id="vO" list="dlObj" value="${esc(v.objet)}"><datalist id="dlObj"><option value="Réunion de chantier"><option value="OPR"><option value="Visite de chantier"><option value="Levée de réserves"><option value="Réception"></datalist></div><div style="flex:0 0 90px"><label class="l">N°</label><input type="text" id="vN" inputmode="numeric" value="${v.n}"></div></div>
+  <div class="row"><div><label class="l">Zone de la visite</label><select id="vZ"><option value="">Tout le projet</option>${plans.map(x=>`<option value="${esc(x.id)}" ${x.id===v.planId?'selected':''}>${esc(x.nom)}</option>`).join('')}</select></div><div><label class="l">Phase de la visite</label><select id="vP">${PHASES.map(x=>`<option ${x===v.phase?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <div><label class="l">Notes (en tête du rapport)</label><textarea id="vNo" rows="3">${esc(v.notes)}</textarea></div>
+  <details class="acc" ${Object.keys(v.presences).length?'':'open'}><summary>Gérer les présences</summary><div class="tbl"><table class="t pres"><thead><tr><th>Contacts du projet</th><th>Convoqué</th><th>Présence</th><th>Pénalité</th><th>Diffusion</th></tr></thead><tbody>${I.map(c=>`<tr data-c="${esc(c.id)}"><td><b>${esc(c.contact||c.societe)}</b><br><small>${esc(c.role)}${c.contact&&c.societe?' · '+esc(c.societe):''}</small></td><td><label class="sw"><input type="checkbox" data-k="conv" ${v.convoques[c.id]?'checked':''}><span></span></label></td><td><select data-k="pres">${Object.entries(PRES).map(([k,l])=>`<option value="${k}" ${(v.presences[c.id]||'')===k?'selected':''}>${l}</option>`).join('')}</select></td><td><input type="text" data-k="pen" inputmode="decimal" value="${esc(v.penalites[c.id]||'')}" placeholder="0" style="width:80px"></td><td><label class="sw"><input type="checkbox" data-k="diff" ${v.diffusion[c.id]?'checked':''}><span></span></label></td></tr>`).join('')||`<tr><td colspan="5" class="empty">Ajoutez les contacts dans <a href="#/p/${esc(p.id)}/reglages">Informations</a>.</td></tr>`}</tbody></table></div>
+   <div class="row" style="margin-top:8px"><button class="btn" id="allP" style="flex:0 0 auto">Tous les convoqués présents</button><button class="btn" id="addCt" style="flex:0 0 auto">+ Nouveau contact</button></div></details>
+  <details class="acc"><summary>Remarques de la visite <span class="pill n" id="remN"></span></summary><div id="vRem"></div><div class="row" style="margin-top:8px"><button class="btn red" id="vAddR" style="flex:0 0 auto">+ Remarque</button><a class="btn" href="#/p/${esc(p.id)}/rem" style="flex:0 0 auto">Toutes les remarques</a></div></details>
+  <details class="acc"><summary>Observations sur plan</summary><div id="vObs" style="font-size:14px;color:var(--mute)"></div><label class="sw" style="margin-top:8px"><input type="checkbox" id="vIO" ${v.inclObs?'checked':''}><span></span> Inclure les observations (plans repérés, photos) dans le rapport</label></details>
+  <details class="acc"><summary>Signatures</summary><label class="sw"><input type="checkbox" id="vSig" ${v.signatures?'checked':''}><span></span> Ajouter un cadre de signatures (maître d'ouvrage, maître d'œuvre, entreprises présentes)</label></details>
+  <details class="acc"><summary>Convocations à la prochaine réunion</summary><div class="row"><div><label class="l">Date de la prochaine visite</label><input type="date" id="nD" value="${esc(v.prochaine.date)}"></div><div><label class="l">Heure</label><input type="time" id="nH" value="${esc(v.prochaine.heure||'09:00')}"></div></div>
+   <div class="tbl"><table class="t"><thead><tr><th>Contacts du projet</th><th>Convoqué</th><th>Heure</th></tr></thead><tbody>${I.map(c=>{const x=v.prochaine.conv[c.id]||{};return `<tr data-c="${esc(c.id)}"><td><b>${esc(c.contact||c.societe)}</b><br><small>${esc(c.role)}</small></td><td><label class="sw"><input type="checkbox" data-n="on" ${x.on?'checked':''}><span></span></label></td><td><input type="time" data-n="h" value="${esc(x.heure||'')}" style="width:120px"></td></tr>`}).join('')}</tbody></table></div><div class="row" style="margin-top:8px"><button class="btn" id="convSame" style="flex:0 0 auto">Convoquer les mêmes qu'aujourd'hui</button></div></details>
+  <div class="panel" style="margin-top:14px;display:grid;gap:10px"><b>Rapport de la visite</b>
+   <div class="row"><div><label class="l">Lot</label><select id="rL"><option value="">Tous les lots</option>${p.lots.map(l=>`<option value="${esc(l[0])}">${esc(l[0])} - ${esc(l[1])}${l[2]?' ('+esc(l[2])+')':''}</option>`).join('')}</select></div></div>
+   <div class="row"><button class="btn red" id="rGo">Générer le rapport</button><button class="btn" id="rAll">Un PDF par entreprise</button></div><div id="rMsg" style="font-size:13px;color:var(--mute)"></div></div>
+  <div style="text-align:right;margin:18px 0 30px"><button class="btn ghost" id="vDel" style="color:var(--red)">Supprimer la visite</button></div>`;
+  const bind=(id,k,f=x=>x)=>{$(id).oninput=$(id).onchange=()=>{v[k]=f($(id).value);save()}};
+  bind('#vD','date');bind('#vO','objet');bind('#vN','n',x=>parseInt(x)||v.n);bind('#vZ','planId');bind('#vP','phase');bind('#vNo','notes');
+  $('#nD').onchange=()=>{v.prochaine.date=$('#nD').value;save()};$('#nH').onchange=()=>{v.prochaine.heure=$('#nH').value;save()};
+  $('#vIO').onchange=()=>{v.inclObs=$('#vIO').checked;save()};$('#vSig').onchange=()=>{v.signatures=$('#vSig').checked;save()};
+  det.querySelectorAll('.pres tr[data-c]').forEach(tr=>{const id=tr.dataset.c;tr.querySelector('[data-k=conv]').onchange=e=>{v.convoques[id]=e.target.checked;save()};tr.querySelector('[data-k=pres]').onchange=e=>{v.presences[id]=e.target.value;save()};tr.querySelector('[data-k=pen]').oninput=e=>{v.penalites[id]=e.target.value;save()};tr.querySelector('[data-k=diff]').onchange=e=>{v.diffusion[id]=e.target.checked;save()}});
+  det.querySelectorAll('tr[data-c] [data-n]').forEach(inp=>{const id=inp.closest('tr').dataset.c;inp.onchange=()=>{const x=v.prochaine.conv[id]=v.prochaine.conv[id]||{};if(inp.dataset.n==='on'){x.on=inp.checked;if(x.on&&!x.heure){x.heure=v.prochaine.heure||'09:00';inp.closest('tr').querySelector('[data-n=h]').value=x.heure}}else x.heure=inp.value;save()}});
+  $('#allP').onclick=()=>{for(const c of I)if(v.convoques[c.id]&&!v.presences[c.id])v.presences[c.id]='P';save();route()};
+  $('#convSame').onclick=()=>{for(const c of I)if(v.presences[c.id]==='P'||v.convoques[c.id])v.prochaine.conv[c.id]={on:true,heure:v.prochaine.heure||'09:00'};save();setTimeout(route,450)};
+  $('#addCt').onclick=()=>{dlg(`<div class="dh"><h2>Nouveau contact</h2></div><div class="db"><div class="row"><div><label class="l">Rôle</label><input type="text" id="cR" list="dlRole2"><datalist id="dlRole2">${ROLES.map(r=>`<option value="${esc(r)}">`).join('')}</datalist></div><div><label class="l">Contact</label><input type="text" id="cC"></div></div><div class="row"><div><label class="l">Société</label><input type="text" id="cS"></div><div><label class="l">E-mail</label><input type="text" id="cE"></div><div><label class="l">Téléphone</label><input type="text" id="cT"></div></div></div><div class="df"><button class="btn" data-close>Annuler</button><button class="btn red" id="cOk">Ajouter</button></div>`);
+    $('#cOk').onclick=async()=>{const c={id:uid('i'),role:$('#cR').value.trim(),contact:$('#cC').value.trim(),societe:$('#cS').value.trim(),email:$('#cE').value.trim(),tel:$('#cT').value.trim(),lots:''};if(!c.contact&&!c.societe)return;p.intervenants.push(c);v.convoques[c.id]=true;v.presences[c.id]='P';v.diffusion[c.id]=true;await put('projects',p);closeDlg();route()}};
+  /* remarques de la visite : toutes celles en cours à cette date + celles terminées depuis la visite précédente */
+  const prevDate=()=>{const pr=p.reports.filter(x=>x.id!==v.id&&(x.date||'')<(v.date||'')).sort((a,b)=>b.date.localeCompare(a.date))[0];return pr?pr.date:''};
+  const loadRem=async()=>{const all=(await byProj('obs',p.id));const R=visitRems(all,v,prevDate());$('#remN').textContent=R.length;$('#vRem').innerHTML=remTable(p,R);$('#vRem').querySelectorAll('[data-m]').forEach(e=>e.onclick=()=>remDialog(p,all.find(x=>x.id===e.dataset.m),null,loadRem));
+    const O=all.filter(o=>o.kind!=='rem'&&(!v.planId||o.planId===v.planId));$('#vObs').textContent=`${O.length} observation(s)${v.planId?' sur cette zone':''} : ${O.filter(o=>o.statut==='a_lever').length} à lever, ${O.filter(o=>o.statut==='encours').length} en cours, ${O.filter(o=>o.statut==='levee').length} levée(s).`};
+  $('#vAddR').onclick=()=>remDialog(p,null,{pose:v.date||today(),visiteId:v.id},loadRem);await loadRem();
+  const nm=lot=>`${fsafe(p.nom)}_${fsafe(v.objet)}_n${v.n}${lot?'_lot'+lot:''}_${v.date||today()}.pdf`;
+  $('#rGo').onclick=async()=>{await put('projects',p);const m=$('#rMsg');m.textContent='Génération du rapport…';try{const lot=$('#rL').value;const {blob}=await buildVisitReport(p,v,lot,prevDate());m.textContent='';deliver(blob,nm(lot),'application/pdf')}catch(e){console.error(e);m.textContent='Échec : '+e.message}};
+  $('#rAll').onclick=async()=>{await put('projects',p);const z=new JSZip();let c=0;const m=$('#rMsg');
+    try{for(const l of p.lots){m.textContent='Lot '+l[0]+'…';const {blob,n}=await buildVisitReport(p,v,l[0],prevDate(),true);if(n){z.file(nm(l[0]),blob);c++}}
+      if(!c){m.textContent='Aucune remarque ni observation par lot pour cette visite.';return}m.textContent='';deliver(await z.generateAsync({type:'blob'}),`${fsafe(v.objet)}_n${v.n}_par_entreprise.zip`,'application/zip')}catch(e){m.textContent='Échec : '+e.message}};
+  $('#vDel').onclick=async()=>{if(!await confirmBox(`Supprimer la visite n°${v.n} du ${isoFr(v.date)} ?`,'Les remarques et observations sont conservées.'))return;p.reports=p.reports.filter(x=>x.id!==v.id);await put('projects',p);location.hash=`#/p/${p.id}/visites/`};
+  leaveView=()=>{clearTimeout(tm);put('projects',p)};
+}
+function visitRems(all,v,prev){const D=v.date||'9999';return all.filter(o=>o.kind==='rem'&&(o.pose||'')<=D&&(!o.termine||(o.termine<=D&&(!prev||o.termine>prev))))}
+
+/* ================= rapport de visite (PDF sur fond de page) ================= */
+const pdfTxt=s=>String(s??'').replace(/œ/g,'oe').replace(/Œ/g,'OE').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/–|—/g,'-').replace(/…/g,'...').replace(/→/g,'->').replace(/[^\x00-\xFF\n]/g,'');
 async function imgData(src,max,q=.82){const im=await loadImg(src);const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return{d:c.toDataURL('image/jpeg',q),r:c.width/c.height}}
-async function buildReport(p,r,lot,onlyIfObs){
-  const {jsPDF}=window.jspdf;const plans=(await byProj('plans',p.id)).sort((a,b)=>(a.ordre||0)-(b.ordre||0));
-  const obs=(await byProj('obs',p.id)).filter(o=>(!lot||o.lot===lot)&&(!r.statut||(r.statut==='ouv'?o.statut!=='levee':o.statut===r.statut))).sort((a,b)=>a.lot.localeCompare(b.lot,'fr',{numeric:true})||a.n-b.n);
-  if(onlyIfObs&&!obs.length)return{n:0};
-  if(!LOGO){const im=await loadImg('logo.png');const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);LOGO={d:c.toDataURL('image/png'),r:im.naturalWidth/im.naturalHeight}}
-  const doc=new jsPDF({unit:'mm',format:'a4'});const W=210,M=12,BOT=278;const RED=[215,25,32];const col=s=>s==='levee'?[31,138,76]:s==='encours'?[199,119,0]:RED;
-  const title=`Rapport n°${r.n} - ${r.type} du ${isoFr(r.date)}`;
-  const head=()=>{doc.addImage(LOGO.d,'PNG',M,8,14*LOGO.r,14);doc.setDrawColor(...RED);doc.setLineWidth(.4);doc.rect(M+16,8,W-2*M-16,14);
-    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(20);doc.text(pdfTxt(p.nom),M+19,13.5);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(95);
-    doc.text(pdfTxt(title+(lot?'  |  '+lotName(p,lot):'')),M+19,19)};
-  const newPage=()=>{doc.addPage();head();return 30};
-  const H2=(t,y)=>{doc.setFillColor(...RED);doc.rect(M,y,2,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(20);doc.text(pdfTxt(t),M+5,y+4.6);return y+10};
-  /* ---- page de garde ---- */
-  doc.addImage(LOGO.d,'PNG',M,12,24*LOGO.r,24);
-  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(95);doc.text(pdfTxt(p.redacteur||'KARAKTER architectes'),W-M,16,{align:'right'});if(p.numero)doc.text(pdfTxt('Affaire '+p.numero),W-M,21,{align:'right'});
-  doc.setFont('helvetica','bold');doc.setFontSize(22);doc.setTextColor(20);doc.text(doc.splitTextToSize(pdfTxt(p.nom),W-2*M),M,52);
-  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(80);doc.text(pdfTxt(p.adresse||''),M,66);
-  doc.setFillColor(...RED);doc.rect(M,74,W-2*M,22,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(pdfTxt(`${r.type.toUpperCase()}  -  RAPPORT N°${r.n}`),M+6,84);
-  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(pdfTxt(`du ${isoFr(r.date)}${lot?'   |   '+lotName(p,lot):''}`),M+6,91.5);
-  let cy=104;const cov=p.cover?await imgData(p.cover,1600):(plans[0]?await imgData(plans[0].blob,2200):null);
-  if(cov){const w=W-2*M,h=Math.min(w/cov.r,120);const w2=h*cov.r;doc.addImage(cov.d,'JPEG',M+(w-w2)/2,cy,w2,h);cy+=h+8}
-  doc.setFontSize(9);doc.setTextColor(60);
-  const tot=obs.length,al=obs.filter(o=>o.statut==='a_lever').length,ec=obs.filter(o=>o.statut==='encours').length,lv=obs.filter(o=>o.statut==='levee').length;
-  doc.text(pdfTxt(`${tot} observation(s) dans ce rapport : ${al} a lever, ${ec} en cours, ${lv} levee(s).`),M,Math.min(cy,262));
-  /* ---- présence / diffusion ---- */
-  let y=newPage();y=H2('Intervenants - presence et diffusion',y);
-  const I=(p.intervenants||[]).filter(i=>!lot||i.role!=='Entreprise'||(i.lots||'').split(/[,;\s]+/).some(c=>c===lot||c.padStart(2,'0')===lot));
-  const cw=[38,52,62,20,14];const hdr=['Role','Societe / representant','Contact','Presence','Diff.'];
-  doc.setFillColor(238,238,238);doc.rect(M,y,W-2*M,7,'F');doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(40);let x=M+2;hdr.forEach((h,k)=>{doc.text(h,x,y+4.8);x+=cw[k]});y+=8;
-  doc.setFont('helvetica','normal');
-  for(const i of I){const c1=doc.splitTextToSize(pdfTxt(i.role+(i.role==='Entreprise'&&i.lots?' (lot '+i.lots+')':'')),cw[0]-3),c2=doc.splitTextToSize(pdfTxt([i.societe,i.contact].filter(Boolean).join('\n')),cw[1]-3),c3=doc.splitTextToSize(pdfTxt([i.tel,i.email].filter(Boolean).join('\n')),cw[2]-3);
-    const h=Math.max(c1.length,c2.length,c3.length,1)*3.6+3;if(y+h>BOT)y=newPage();
-    doc.setTextColor(40);x=M+2;doc.text(c1,x,y+3.5);x+=cw[0];doc.setFont('helvetica','bold');doc.text(c2.slice(0,1),x,y+3.5);doc.setFont('helvetica','normal');doc.text(c2.slice(1),x,y+7.1);x+=cw[1];doc.text(c3,x,y+3.5);x+=cw[2];
-    const pr=r.presences[i.id]||'';doc.setTextColor(...(pr==='P'?[31,138,76]:pr==='A'?RED:[110,110,110]));doc.text(pdfTxt(pr?PRES[pr]:'-'),x,y+3.5);x+=cw[3];doc.setTextColor(40);doc.text(r.diffusion[i.id]?'X':'',x+3,y+3.5);
-    y+=h;doc.setDrawColor(225);doc.line(M,y-1,W-M,y-1)}
-  if(!I.length){doc.setTextColor(120);doc.text('Aucun intervenant renseigne.',M+2,y+4);y+=8}
-  /* ---- remarques ---- */
-  y+=6;if(r.remarques&&r.remarques.trim()){if(y+20>BOT)y=newPage();y=H2('Remarques generales',y);doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(30);
-    for(const line of doc.splitTextToSize(pdfTxt(r.remarques.trim()),W-2*M)){if(y+5>BOT)y=newPage();doc.text(line,M,y+3);y+=4.6}y+=6}
-  /* ---- synthèse ---- */
-  if(y+20>BOT)y=newPage();y=H2('Synthese par lot',y);doc.setFontSize(8.5);
-  const lotsIn=[...new Set(obs.map(o=>o.lot))];
-  for(const l of lotsIn){const L=obs.filter(o=>o.lot===l);if(y+6>BOT)y=newPage();doc.setTextColor(40);doc.setFont('helvetica','normal');doc.text(pdfTxt(lotName(p,l)),M,y+3);doc.text(`${L.filter(o=>o.statut==='a_lever').length} a lever  /  ${L.filter(o=>o.statut==='encours').length} en cours  /  ${L.filter(o=>o.statut==='levee').length} levee(s)`,W-M,y+3,{align:'right'});y+=5.5}
-  if(!lotsIn.length){doc.setTextColor(120);doc.text('Aucune observation pour ce rapport.',M,y+3);y+=6}
-  /* ---- plans repérés ---- */
-  const imgs={};
-  for(const pl of plans){const L=obs.filter(o=>o.planId===pl.id);if(!L.length)continue;const im=await loadImg(burl('plan'+pl.id,pl.blob));imgs[pl.id]=im;
-    const s=Math.min(1,2600/Math.max(pl.w,pl.h));const c=document.createElement('canvas');c.width=Math.round(pl.w*s);c.height=Math.round(pl.h*s);const x2=c.getContext('2d');x2.fillStyle='#fff';x2.fillRect(0,0,c.width,c.height);x2.drawImage(im,0,0,c.width,c.height);
-    const rr=Math.max(9,c.width*.007);for(const o of L)pinOn(x2,o.x*s,o.y*s,rr,o);
-    const iw=W-2*M;let ih=Math.min(iw*c.height/c.width,170);const iw2=ih*c.width/c.height;
-    y+=4;if(y+ih+12>BOT)y=newPage();y=H2('Plan : '+pl.nom,y);doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',M+(iw-iw2)/2,y,iw2,ih);doc.setDrawColor(180);doc.rect(M+(iw-iw2)/2,y,iw2,ih);y+=ih+4}
-  /* ---- observations ---- */
-  y+=4;if(y+40>BOT)y=newPage();y=H2('Observations',y);let curLot=null;
-  for(const o of obs){const pl=plans.find(x=>x.id===o.planId);
-    doc.setFontSize(9.5);const ph=(o.photos||[])[0];const hasLoc=pl&&imgs[pl.id]&&o.x!=null;const tx0=M+11+(hasLoc?49:0)+(ph?53:0);
-    const lines=doc.splitTextToSize(pdfTxt(o.texte||''),W-M-tx0);const H=Math.max(hasLoc||ph?40:0,lines.length*4.4+18);
-    if(o.lot!==curLot){if(y+H+11>BOT)y=newPage();curLot=o.lot;doc.setFillColor(238,238,238);doc.rect(M,y,W-2*M,7,'F');doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(20);doc.text(pdfTxt(lotName(p,o.lot)),M+2,y+4.8);y+=10}
-    if(y+H>BOT)y=newPage();
-    doc.setFillColor(...col(o.statut));doc.circle(M+4.5,y+4.5,4,'F');doc.setTextColor(255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.text(String(o.n),M+4.5,y+5.7,{align:'center'});
-    let x0=M+11;
-    if(hasLoc){const im=imgs[pl.id];const ww=Math.max(pl.w,pl.h)*.09,hh=ww*.7;const c=document.createElement('canvas');c.width=420;c.height=294;const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,420,294);cx.drawImage(im,o.x-ww/2,o.y-hh/2,ww,hh,0,0,420,294);pinOn(cx,210,147,14,o);doc.addImage(c.toDataURL('image/jpeg',.8),'JPEG',x0,y,46,32.2);doc.setDrawColor(180);doc.rect(x0,y,46,32.2);x0+=49}
-    if(ph){try{const d=await imgData(burl('ph'+o.id+'_0_'+(o.v||0),ph),700,.8);const bh=36,bw=Math.min(50,bh*d.r),bh2=bw/d.r;doc.addImage(d.d,'JPEG',x0,y,bw,bh2)}catch(e){}x0+=53}
-    doc.setTextColor(95);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.text(pdfTxt([o.piece,pl?pl.nom:'Hors plan'].filter(Boolean).join(' - ')),x0,y+3);
-    doc.setTextColor(20);doc.setFontSize(9.5);doc.text(lines,x0,y+8);
-    const yy=y+8+lines.length*4.4;doc.setFontSize(7.5);doc.setTextColor(...col(o.statut));doc.setFont('helvetica','bold');doc.text(pdfTxt(STAT[o.statut]+(o.leve?' le '+fmtD(o.leve):'')),x0,yy+1);
-    doc.setFont('helvetica','normal');doc.setTextColor(120);doc.text('Releve le '+fmtD(o.cree)+((o.photos||[]).length>1?'  -  '+o.photos.length+' photos':''),x0,yy+5);
-    y+=H;doc.setDrawColor(225);doc.line(M,y-2.5,W-M,y-2.5)}
-  /* ---- photos supplémentaires ---- */
-  const extra=obs.filter(o=>(o.photos||[]).length>1);
-  if(extra.length){y=newPage();y=H2('Photos complementaires',y);let xx=M;
-    for(const o of extra)for(let k=1;k<o.photos.length;k++){const d=await imgData(burl('ph'+o.id+'_'+k+'_'+(o.v||0),o.photos[k]),900,.8);const bw=57,bh=bw/d.r>45?45:bw/d.r;if(xx+bw>W-M){xx=M;y+=bh+10}if(y+bh+8>BOT){y=newPage();xx=M}
-      doc.addImage(d.d,'JPEG',xx,y,Math.min(bw,bh*d.r),bh);doc.setFontSize(7.5);doc.setTextColor(60);doc.text(`Obs. n°${o.n} - photo ${k+1}`,xx,y+bh+3.5);xx+=bw+5}}
-  /* ---- signatures ---- */
-  if(r.signatures){y=newPage();y=H2('Signatures',y);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(40);
-    doc.text(doc.splitTextToSize(pdfTxt(`Les soussignes reconnaissent l'exactitude du present rapport n°${r.n} du ${isoFr(r.date)}${lot?' pour le '+lotName(p,lot):''}.`),W-2*M),M,y+2);y+=10;
-    const S=[["Le maitre d'ouvrage",(p.intervenants||[]).find(i=>i.role==="Maître d'ouvrage")],["Le maitre d'oeuvre",(p.intervenants||[]).find(i=>i.role==="Maître d'œuvre")]];
-    if(lot){const e=(p.intervenants||[]).find(i=>i.role==='Entreprise'&&(i.lots||'').split(/[,;\s]+/).some(c=>c===lot||c.padStart(2,'0')===lot));S.push(["L'entreprise",e||{societe:(p.lots.find(l=>l[0]===lot)||[])[2]}])}else S.push(["Les entreprises",null]);
-    const bw=(W-2*M-8)/2;S.forEach(([t,i],k)=>{const bx=M+(k%2)*(bw+8),by=y+Math.floor(k/2)*48;doc.setDrawColor(150);doc.rect(bx,by,bw,42);doc.setFont('helvetica','bold');doc.text(pdfTxt(t),bx+3,by+5);doc.setFont('helvetica','normal');doc.setTextColor(95);doc.text(pdfTxt(i?[i.societe,i.contact].filter(Boolean).join(' - '):''),bx+3,by+10);doc.text('Date et signature :',bx+3,by+16);doc.setTextColor(40)})}
-  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(...RED);doc.setLineWidth(.4);doc.line(M,284,W-M,284);doc.setFontSize(7);doc.setTextColor(110);
-    doc.text('KARAKTER - 19, rue Docteur Soubise - 92260 Fontenay-aux-Roses - karakterarchitectes@gmail.com',M,288);doc.text(`${pdfTxt(title)}  -  page ${i}/${n}`,W-M,288,{align:'right'})}
-  return{blob:doc.output('blob'),n:obs.length};
+const FONDS={};
+async function buildVisitReport(p,v,lot,prev,onlyIf){
+  const {jsPDF}=window.jspdf;const plans=(await byProj('plans',p.id)).sort((a,b)=>(a.ordre||0)-(b.ordre||0));const all=await byProj('obs',p.id);
+  const R=visitRems(all,v,prev).filter(r=>!lot||r.lot===lot).sort((a,b)=>a.lot.localeCompare(b.lot,'fr',{numeric:true})||(a.pose||'').localeCompare(b.pose||''));
+  const O=v.inclObs?all.filter(o=>o.kind!=='rem'&&(!v.planId||o.planId===v.planId||!o.planId)&&(!lot||o.lot===lot)&&(o.statut!=='levee'||(o.leve&&fmtISO(o.leve)<=(v.date||'9')&&(!prev||fmtISO(o.leve)>prev)))).sort((a,b)=>a.lot.localeCompare(b.lot,'fr',{numeric:true})||a.n-b.n):[];
+  if(onlyIf&&!R.length&&!O.length)return{n:0};
+  const key=p.fond?'p'+p.id+(p.fond.size||''):'def';if(!FONDS[key])FONDS[key]=await imgData(p.fond?burl('fond'+key,p.fond):'fond.jpg',1400,.85);const FD=FONDS[key];
+  const doc=new jsPDF({unit:'mm',format:'a4'});const W=210,M=16,TOP=34,BOT=264;const RED=[215,25,32];const col=s=>s==='levee'?[31,138,76]:s==='encours'?[199,119,0]:RED;
+  const bg=()=>doc.addImage(FD.d,'JPEG',0,0,210,297);
+  const titre=`${v.objet} n°${v.n} du ${isoFr(v.date)}`;
+  const head=()=>{doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(110);doc.text(pdfTxt(p.nom),M,14);doc.text(pdfTxt(titre+(lot?' - '+lotName(p,lot):'')),M,18)};
+  const np=()=>{doc.addPage();bg();head();return TOP};
+  const H2=(t,y)=>{if(y+16>BOT)y=np();doc.setFillColor(...RED);doc.rect(M,y,2,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(20);doc.text(pdfTxt(t),M+5,y+4.6);return y+10};
+  bg();
+  /* informations du projet */
+  let y=TOP+2;doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(20);const tl=doc.splitTextToSize(pdfTxt(p.nom),W-2*M);doc.text(tl,M,y+6);y+=tl.length*7+3;
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(80);doc.text(pdfTxt([p.adresse,p.typeConstr].filter(Boolean).join('  -  ')),M,y+2);y+=8;
+  doc.setFillColor(...RED);doc.rect(M,y,W-2*M,16,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(pdfTxt(`${v.objet.toUpperCase()} N°${v.n}`),M+5,y+7);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);const zone=(plans.find(x=>x.id===v.planId)||{}).nom;doc.text(pdfTxt([`du ${isoFr(v.date)}`,v.phase,zone?'Zone : '+zone:'',lot?lotName(p,lot):''].filter(Boolean).join('   |   ')),M+5,y+12.8);y+=21;
+  if(p.cover){const c=await imgData(p.cover,1400);const h=50,w=Math.min(W-2*M,h*c.r);doc.addImage(c.d,'JPEG',M,y,w,w/c.r);y+=w/c.r+5}
+  doc.setFontSize(8.5);doc.setTextColor(90);doc.text(pdfTxt(`Rédacteur : ${p.redacteur||'KARAKTER architectes'}${p.numero?'  -  Affaire '+p.numero:''}`),M,y+2);y+=7;
+  /* intervenants */
+  y=H2('Intervenants',y);
+  const I=p.intervenants.filter(c=>!lot||v.convoques[c.id]||v.presences[c.id]||c.lots===lot||!/^lot/i.test(c.role));
+  const cw=[40,52,52,18,16];const hd=['Role','Contact / societe','E-mail & telephone','Presence','Conv.*'];
+  const thead=()=>{doc.setFillColor(238,238,238);doc.rect(M,y,W-2*M,6.5,'F');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(40);let x=M+1.5;hd.forEach((h,k)=>{doc.text(h,x,y+4.4);x+=cw[k]});y+=7.5};thead();
+  doc.setFontSize(7.8);
+  for(const c of I){const a=doc.splitTextToSize(pdfTxt(c.role),cw[0]-2),b=doc.splitTextToSize(pdfTxt([c.contact,c.societe].filter(Boolean).join('\n')),cw[1]-2),d=doc.splitTextToSize(pdfTxt([c.email,c.tel].filter(Boolean).join('\n')),cw[2]-2);
+    const h=Math.max(a.length,b.length,d.length,1)*3.4+2.4;if(y+h>BOT){y=np();thead();doc.setFontSize(7.8)}
+    let x=M+1.5;doc.setFont('helvetica','normal');doc.setTextColor(40);doc.text(a,x,y+3);x+=cw[0];doc.setFont('helvetica','bold');doc.text(b.slice(0,1),x,y+3);doc.setFont('helvetica','normal');doc.text(b.slice(1),x,y+6.4);x+=cw[1];doc.text(d,x,y+3);x+=cw[2];
+    const pr=v.presences[c.id]||'';doc.setTextColor(...(pr==='P'?[31,138,76]:pr==='A'?RED:[110,110,110]));doc.text(pdfTxt(pr?PRES[pr]:(v.convoques[c.id]?'Convoque':'-')),x,y+3);x+=cw[3];
+    const nx=v.prochaine.conv[c.id];doc.setTextColor(40);doc.text(nx&&nx.on?(nx.heure||'X'):'',x,y+3);
+    y+=h;doc.setDrawColor(225);doc.line(M,y-.8,W-M,y-.8)}
+  doc.setFontSize(7);doc.setTextColor(120);doc.text('* Convoque a la prochaine reunion'+(v.prochaine.date?` du ${isoFr(v.prochaine.date)}`:'')+(v.prochaine.heure?` (heure indiquee)`:''),M,y+3);y+=8;
+  /* notes */
+  if(v.notes&&v.notes.trim()){y=H2('Notes',y);doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(30);for(const ln of doc.splitTextToSize(pdfTxt(v.notes.trim()),W-2*M)){if(y+5>BOT)y=np();doc.text(ln,M,y+3);y+=4.6}y+=5}
+  /* remarques par lot */
+  if(v.inclRem&&R.length){y=H2('Remarques',y);let cur=null;
+    for(const r of R){doc.setFontSize(9);const lines=doc.splitTextToSize(pdfTxt(r.texte),112);const ph=(r.photos||[]).slice(0,3);const h=lines.length*4.2+(r.assigne?4:0)+(ph.length?30:0)+3;
+      if(r.lot!==cur){if(y+h+10>BOT)y=np();cur=r.lot;const l=p.lots.find(x=>x[0]===r.lot);doc.setFillColor(238,238,238);doc.rect(M,y,W-2*M,6.5,'F');if(l){doc.setFillColor(...hexRgb(l[4]));doc.rect(M,y,2.2,6.5,'F')}
+        doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(20);doc.text(pdfTxt(r.lot==='00'?'GENERALITES':(l?`${parseInt(l[0])||l[0]} - ${l[1]}`.toUpperCase():'LOT '+r.lot)),M+4,y+4.5);if(l&&l[2]){doc.setFont('helvetica','normal');doc.text(pdfTxt(l[2]),W-M-2,y+4.5,{align:'right'})}y+=8.5;
+        doc.setFont('helvetica','bold');doc.setFontSize(6.8);doc.setTextColor(120);doc.text('Note du',M+1,y);doc.text('Description',M+22,y);doc.text('Pour le',M+137,y);doc.text('Statut',M+158,y);y+=2.5}
+      if(y+h>BOT)y=np();
+      const imp=r.style==='important',done=!!r.termine;doc.setFont('helvetica',imp?'bold':'normal');doc.setFontSize(9);doc.setTextColor(...(done?[110,110,110]:imp?RED:[30,30,30]));
+      doc.text(isoFr(r.pose),M+1,y+3.5);doc.text(lines,M+22,y+3.5);doc.text(r.limite?isoFr(r.limite):'',M+137,y+3.5);
+      doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...(done?[31,138,76]:(r.rstat==='Urgent'||imp)?RED:[60,60,60]));doc.text(pdfTxt(done?'Fait le '+isoFr(r.termine):r.rstat),M+158,y+3.5);
+      let yy=y+3.5+lines.length*4.2;if(r.assigne&&contactOf(p,r.assigne)){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(110);doc.text(pdfTxt('-> '+cLabel(contactOf(p,r.assigne))),M+22,yy);yy+=4}
+      let px=M+22;for(let k=0;k<ph.length;k++){try{const d=await imgData(burl('ph'+r.id+'_'+k+'_'+(r.v||0),ph[k]),700,.78);const bh=27,bw=Math.min(40,bh*d.r);doc.addImage(d.d,'JPEG',px,yy-1,bw,bw/d.r);px+=bw+3}catch(e){}}
+      y+=h;doc.setDrawColor(230);doc.line(M,y-1,W-M,y-1)}
+    y+=4}
+  /* observations sur plan */
+  if(O.length){const imgs={};
+    for(const pl of plans){const L=O.filter(o=>o.planId===pl.id);if(!L.length)continue;const im=await loadImg(burl('plan'+pl.id,pl.blob));imgs[pl.id]=im;
+      const s=Math.min(1,2600/Math.max(pl.w,pl.h));const c=document.createElement('canvas');c.width=Math.round(pl.w*s);c.height=Math.round(pl.h*s);const x2=c.getContext('2d');x2.fillStyle='#fff';x2.fillRect(0,0,c.width,c.height);x2.drawImage(im,0,0,c.width,c.height);
+      const rr=Math.max(9,c.width*.007);for(const o of L)pinOn(x2,o.x*s,o.y*s,rr,o);const iw=W-2*M;const ih=Math.min(iw*c.height/c.width,150);const iw2=ih*c.width/c.height;
+      if(y+ih+14>BOT)y=np();y=H2('Observations - plan '+pl.nom,y);doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',M+(iw-iw2)/2,y,iw2,ih);doc.setDrawColor(180);doc.rect(M+(iw-iw2)/2,y,iw2,ih);y+=ih+5}
+    if(y+30>BOT)y=np();else if(!plans.some(pl=>O.some(o=>o.planId===pl.id)))y=H2('Observations',y);let cur=null;
+    for(const o of O){const pl=plans.find(x=>x.id===o.planId);doc.setFontSize(9.5);const ph=(o.photos||[])[0];const hasLoc=pl&&imgs[pl.id]&&o.x!=null;const tx0=M+11+(hasLoc?49:0)+(ph?53:0);
+      const lines=doc.splitTextToSize(pdfTxt(o.texte||''),W-M-tx0);const H=Math.max(hasLoc||ph?39:0,lines.length*4.4+16);
+      if(o.lot!==cur){if(y+H+11>BOT)y=np();cur=o.lot;doc.setFillColor(238,238,238);doc.rect(M,y,W-2*M,6.5,'F');doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(20);doc.text(pdfTxt(lotName(p,o.lot)),M+2,y+4.5);y+=9}
+      if(y+H>BOT)y=np();
+      doc.setFillColor(...col(o.statut));doc.circle(M+4.5,y+4.5,4,'F');doc.setTextColor(255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.text(String(o.n),M+4.5,y+5.7,{align:'center'});
+      let x0=M+11;
+      if(hasLoc){const im=imgs[pl.id];const ww=Math.max(pl.w,pl.h)*.09,hh=ww*.7;const c=document.createElement('canvas');c.width=420;c.height=294;const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,420,294);cx.drawImage(im,o.x-ww/2,o.y-hh/2,ww,hh,0,0,420,294);pinOn(cx,210,147,14,o);doc.addImage(c.toDataURL('image/jpeg',.8),'JPEG',x0,y,46,32.2);doc.setDrawColor(180);doc.rect(x0,y,46,32.2);x0+=49}
+      if(ph){try{const d=await imgData(burl('ph'+o.id+'_0_'+(o.v||0),ph),700,.8);const bh=34,bw=Math.min(50,bh*d.r);doc.addImage(d.d,'JPEG',x0,y,bw,bw/d.r)}catch(e){}x0+=53}
+      doc.setTextColor(95);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.text(pdfTxt([o.piece,pl?pl.nom:'Hors plan'].filter(Boolean).join(' - ')),x0,y+3);
+      doc.setTextColor(20);doc.setFontSize(9.5);doc.text(lines,x0,y+8);const yy=y+8+lines.length*4.4;
+      doc.setFontSize(7.5);doc.setTextColor(...col(o.statut));doc.setFont('helvetica','bold');doc.text(pdfTxt(STAT[o.statut]+(o.leve?' le '+fmtD(o.leve):'')),x0,yy+1);doc.setFont('helvetica','normal');doc.setTextColor(120);doc.text('Releve le '+fmtD(o.cree),x0,yy+5);
+      y+=H;doc.setDrawColor(225);doc.line(M,y-2.5,W-M,y-2.5)}}
+  /* prochaine réunion */
+  if(v.prochaine.date){y+=3;if(y+22>BOT)y=np();doc.setDrawColor(...RED);doc.setLineWidth(.5);doc.rect(M,y,W-2*M,16);doc.setLineWidth(.2);doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(...RED);
+    doc.text(pdfTxt(`Prochaine réunion : ${new Date(v.prochaine.date+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${v.prochaine.heure?' à '+v.prochaine.heure.replace(':','h'):''}`),M+4,y+6.5);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(70);const cv=p.intervenants.filter(c=>(v.prochaine.conv[c.id]||{}).on).map(c=>c.societe||c.contact);doc.text(doc.splitTextToSize(pdfTxt(cv.length?'Convoqués : '+[...new Set(cv)].join(', '):''),W-2*M-8).slice(0,1),M+4,y+12);y+=20}
+  /* signatures */
+  if(v.signatures){if(y+60>BOT)y=np();y=H2('Signatures',y);const S=p.intervenants.filter(c=>v.presences[c.id]==='P'&&(!lot||!/^lot/i.test(c.role)||c.lots===lot));const L=S.length?S:p.intervenants.slice(0,4);const bw=(W-2*M-6)/2;
+    L.forEach((c,k)=>{const bx=M+(k%2)*(bw+6);if(k%2===0&&k>0)y+=34;if(y+32>BOT){y=np()}doc.setDrawColor(160);doc.rect(bx,y,bw,30);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(30);doc.text(pdfTxt(c.role),bx+3,y+5);doc.setFont('helvetica','normal');doc.setTextColor(90);doc.text(pdfTxt(cLabel(c)),bx+3,y+9.5)});y+=36}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(110);doc.text(`${i}/${n}`,W-M,282,{align:'right'})}
+  return{blob:doc.output('blob'),n:R.length+O.length};
 }
+const fmtISO=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const hexRgb=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return[136,136,136];const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255]};
 function pinOn(x,cx,cy,r,o){x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=o.statut==='levee'?'#1f8a4c':o.statut==='encours'?'#c77700':'#d71920';x.fill();x.lineWidth=Math.max(2,r*.18);x.strokeStyle='#fff';x.stroke();
   x.fillStyle='#fff';x.font=`bold ${Math.round(r*1.05)}px Helvetica,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(o.n),cx,cy+r*.05)}
 
