@@ -596,16 +596,19 @@ const Sync=(()=>{
   async function unpack(c,store,data,loc,up){const r=JSON.parse(JSON.stringify(data||{}));const P=r._p||{};const LP=(loc&&loc._p)||{};
     const dl=async path=>{const {data:b,error}=await c.storage.from('files').download(path);if(error)throw new Error('photo/plan introuvable ('+path+')');up.add(path);return b};
     for(const f of ['cover','fond','blob']){if(!P[f])continue;r[f]=(LP[f]===P[f]&&loc[f])?loc[f]:await dl(P[f])}
-    if(store==='obs'){r.photos=[];for(const path of P.photos||[]){const j=(LP.photos||[]).indexOf(path);r.photos.push(j>=0&&loc.photos&&loc.photos[j]?loc.photos[j]:await dl(path))}}
+    if(store==='obs'){r.photos=[];for(const path of P.photos||[]){const j=(LP.photos||[]).indexOf(path);r.photos.push(j>=0&&loc.photos&&loc.photos[j]?loc.photos[j]:await dl(path))}
+      /* sécurité : ne jamais retirer des photos présentes sur l'appareil */
+      if(loc&&(loc.photos||[]).length>r.photos.length){r.photos=loc.photos;r._p={...P,photos:LP.photos||[]};r._restored=1}}
     return r}
   async function pull(c,up){let since=await meta('lastPull')||'1970-01-01T00:00:00Z',n=0;
     for(;;){const {data,error}=await c.from('items').select('*').gt('updated_at',since).order('updated_at').limit(300);if(error)throw error;
       for(const it of data){since=it.updated_at;const store=it.store,id=it.id.slice(store.length+1);const loc=await get(store,id);
         if(it.deleted){if(loc&&(loc._mod||0)<=it.mod){await req(st(store,'readwrite').delete(id));n++}continue}
         if(loc&&(loc._mod||0)>=it.mod)continue;
-        show('Réception… '+(n+1));const rec=await unpack(c,store,it.data,loc,up);rec._mod=it.mod;rec._sync=it.mod;await put(store,rec,true);n++}
+        if(loc&&loc._sync!==loc._mod)continue; /* modification locale pas encore envoyée : on la garde, elle partira au prochain envoi */
+        show('Réception… '+(n+1));const rec=await unpack(c,store,it.data,loc,up);rec._mod=it.mod;rec._sync=it.mod;if(rec._restored){delete rec._restored;rec._mod=Date.now()}await put(store,rec,true);n++}
       await setMeta('lastPull',since);if(data.length<300)break}
-    if(n)dropUrl('');return n}
+    return n}
   async function push(c,up){let n=0;
     for(const store of SYNCED){for(const o of await getAll(store)){if(o._sync&&o._sync===o._mod)continue;if(!o._mod)o._mod=2;
       const {d,files}=pack(store,o);show('Envoi… '+(n+1));
