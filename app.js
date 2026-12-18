@@ -19,8 +19,9 @@ const st=(n,m)=>db.transaction(n,m).objectStore(n);
 const getAll=n=>req(st(n,'readonly').getAll());
 const byProj=(n,p)=>req(st(n,'readonly').index('projectId').getAll(p));
 const get=(n,id)=>req(st(n,'readonly').get(id));
-const put=(n,o)=>req(st(n,'readwrite').put(o));
-const del=(n,id)=>req(st(n,'readwrite').delete(id));
+const SYNCED=['projects','plans','obs'];
+const put=(n,o,keep)=>{const sy=SYNCED.includes(n);if(sy&&!keep)o._mod=Date.now();const r=req(st(n,'readwrite').put(o));if(sy&&!keep&&typeof Sync!=='undefined')Sync.soon();return r};
+const del=async(n,id)=>{await req(st(n,'readwrite').delete(id));if(SYNCED.includes(n)){await addTomb(n,id);if(typeof Sync!=='undefined')Sync.soon()}};
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('karakter-chantier',1);
   r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('projects',{keyPath:'id'});d.createObjectStore('plans',{keyPath:'id'}).createIndex('projectId','projectId');d.createObjectStore('obs',{keyPath:'id'}).createIndex('projectId','projectId');d.createObjectStore('meta',{keyPath:'k'})};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -39,7 +40,7 @@ async function seed(){
     if(p&&((p.intervenants||[]).length===0||(p.intervenants||[]).length===17)){
       p.intervenants=ECQ_CONTACTS.map(a=>({id:uid('i'),role:a[0],contact:a[1],societe:a[2],email:a[3],tel:a[4],lots:a[5]||''}));
       p.lots=(p.lots||[]).map((l,i)=>{const c=p.intervenants.find(x=>x.lots===l[0]);return [l[0],l[1],c?c.societe:l[2],c?c.id:'',LOTCOL[i%LOTCOL.length]]});
-      p.redacteur='KARAKTER architectes';p.typeConstr="Maison d'accueil spécialisée";await put('projects',p)}
+      p.redacteur='KARAKTER architectes';p.typeConstr="Maison d'accueil spécialisée";if(!p._mod)p._mod=1;await put('projects',p,true)}
     await put('meta',{k:'int2',v:1})}
 }
 async function seedV1(){
@@ -47,8 +48,8 @@ async function seedV1(){
   try{
     const lots=[['01','Démolition - Gros œuvre','GPR PARISIEN'],['02','Couverture','DOUMER'],['03','Menuiseries extérieures','CUILLER FRÈRES'],['04','Cloisons - Doublages - Faux plafonds - Menuiseries int.','MARCEL BLIN'],['05','Revêtements de sols et murs','REVNOR'],['06','Peinture - Nettoyage','BRITES DÉCOR'],['07','CVC - Plomberie - Désenfumage','TECHNIVOLUTION'],['08','Électricité CFO / CFA','DESORMEAUX'],['09','Ascenseurs','KONE']];
     const [blob,rooms]=await Promise.all([fetch('plan.webp').then(r=>r.blob()),fetch('rooms_ecq.json').then(r=>r.json())]);
-    await put('projects',{id:'ecq',nom:'HVS / MAS Léon Herz / Ecquevilly',adresse:'2 rue du Parc, 78920 Ecquevilly',moa:'HANDI VAL DE SEINE',visite:'OPR',date:'2026-12-18',lots,pieces:[],cree:Date.now()});
-    await put('plans',{id:'ecq-r4',projectId:'ecq',nom:'R+4',blob,w:7224,h:1395,rooms,ordre:1});
+    await put('projects',{_mod:1,id:'ecq',nom:'HVS / MAS Léon Herz / Ecquevilly',adresse:'2 rue du Parc, 78920 Ecquevilly',moa:'HANDI VAL DE SEINE',visite:'OPR',date:'2026-12-18',lots,pieces:[],cree:Date.now()},true);
+    await put('plans',{_mod:1,id:'ecq-r4',projectId:'ecq',nom:'R+4',blob,w:7224,h:1395,rooms,ordre:1},true);
     try{const old=await new Promise((res)=>{const r=indexedDB.open('opr-r4',1);r.onupgradeneeded=()=>{r.result.createObjectStore('obs',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)});
       if(old&&old.objectStoreNames.contains('obs')){const list=await req(old.transaction('obs','readonly').objectStore('obs').getAll());
         for(const o of list)await put('obs',{id:o.id,projectId:'ecq',planId:'ecq-r4',n:o.n,x:o.x,y:o.y,piece:o.piece,lot:o.lot,texte:o.texte,photos:o.photo?[o.photo]:[],statut:o.statut||'a_lever',cree:o.cree,leve:o.leve||null});old.close()}}catch(e){}
@@ -575,8 +576,89 @@ const hexRgb=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return[136,136,1
 function pinOn(x,cx,cy,r,o){x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=o.statut==='levee'?'#1f8a4c':o.statut==='encours'?'#c77700':'#d71920';x.fill();x.lineWidth=Math.max(2,r*.18);x.strokeStyle='#fff';x.stroke();
   x.fillStyle='#fff';x.font=`bold ${Math.round(r*1.05)}px Helvetica,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(o.n),cx,cy+r*.05)}
 
+
+/* ================= compte et synchronisation (Supabase) ================= */
+const KC_DEFAULT={url:'',key:''};
+const Sync=(()=>{
+  let cli=null,busy=false,tmr=null,state='';
+  const cfg=()=>{try{const c=JSON.parse(localStorage.getItem('kc_cfg')||'null');return c&&c.url?c:KC_DEFAULT}catch(e){return KC_DEFAULT}};
+  const setCfg=c=>{try{localStorage.setItem('kc_cfg',JSON.stringify(c))}catch(e){}cli=null};
+  function client(){const c=cfg();if(!c.url||!c.key||!window.supabase)return null;if(!cli){cli=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'kc_auth'}})}return cli}
+  async function user(){const c=client();if(!c)return null;try{const {data}=await c.auth.getSession();return data&&data.session?data.session.user:null}catch(e){return null}}
+  const meta=async k=>((await get('meta',k))||{}).v;const setMeta=(k,v)=>req(st('meta','readwrite').put({k,v}));
+  function show(t,cls){state=t;const e=$('#syncSt');if(e){e.textContent=t;e.className='pill '+(cls||'n');e.hidden=!t}}
+  function pack(store,o){const d={...o};delete d._sync;const files=[],P={};
+    const one=(f)=>{if(d[f] instanceof Blob){const b=d[f];const path=`${store}/${o.id}/${f}_${b.size}.${ext(b)}`;P[f]=path;files.push({path,blob:b})}delete d[f]};
+    if(store==='projects'){one('cover');one('fond')}
+    if(store==='plans')one('blob');
+    if(store==='obs'){P.photos=(o.photos||[]).map((b,i)=>{const path=`photos/${o.id}/${i}_${b.size}.jpg`;files.push({path,blob:b});return path});delete d.photos}
+    d._p=P;return{d,files}}
+  async function unpack(c,store,data,loc,up){const r=JSON.parse(JSON.stringify(data||{}));const P=r._p||{};const LP=(loc&&loc._p)||{};
+    const dl=async path=>{const {data:b,error}=await c.storage.from('files').download(path);if(error)throw new Error('photo/plan introuvable ('+path+')');up.add(path);return b};
+    for(const f of ['cover','fond','blob']){if(!P[f])continue;r[f]=(LP[f]===P[f]&&loc[f])?loc[f]:await dl(P[f])}
+    if(store==='obs'){r.photos=[];for(const path of P.photos||[]){const j=(LP.photos||[]).indexOf(path);r.photos.push(j>=0&&loc.photos&&loc.photos[j]?loc.photos[j]:await dl(path))}}
+    return r}
+  async function pull(c,up){let since=await meta('lastPull')||'1970-01-01T00:00:00Z',n=0;
+    for(;;){const {data,error}=await c.from('items').select('*').gt('updated_at',since).order('updated_at').limit(300);if(error)throw error;
+      for(const it of data){since=it.updated_at;const store=it.store,id=it.id.slice(store.length+1);const loc=await get(store,id);
+        if(it.deleted){if(loc&&(loc._mod||0)<=it.mod){await req(st(store,'readwrite').delete(id));n++}continue}
+        if(loc&&(loc._mod||0)>=it.mod)continue;
+        show('Réception… '+(n+1));const rec=await unpack(c,store,it.data,loc,up);rec._mod=it.mod;rec._sync=it.mod;await put(store,rec,true);n++}
+      await setMeta('lastPull',since);if(data.length<300)break}
+    if(n)dropUrl('');return n}
+  async function push(c,up){let n=0;
+    for(const store of SYNCED){for(const o of await getAll(store)){if(o._sync&&o._sync===o._mod)continue;if(!o._mod)o._mod=2;
+      const {d,files}=pack(store,o);show('Envoi… '+(n+1));
+      for(const f of files){if(up.has(f.path))continue;const {error}=await c.storage.from('files').upload(f.path,f.blob,{upsert:true,contentType:f.blob.type||'image/jpeg'});if(error)throw error;up.add(f.path)}
+      const {error}=await c.from('items').upsert({id:store+':'+o.id,store,project_id:store==='projects'?o.id:o.projectId,mod:o._mod,deleted:false,data:d});if(error)throw error;
+      const cur=await get(store,o.id);if(cur&&(cur._mod===o._mod||!cur._mod)){cur._mod=o._mod;cur._sync=o._mod;await put(store,cur,true)}n++}}
+    const tombs=await meta('tombs')||[];
+    for(const t of tombs){if(await get(t.store,t.id))continue;const {error}=await c.from('items').upsert({id:t.store+':'+t.id,store:t.store,mod:t.t,deleted:true,data:null});if(error)throw error;n++}
+    if(tombs.length)await setMeta('tombs',[]);return n}
+  async function run(manual){
+    if(busy||!db)return;const c=client();if(!c){show('');return}
+    if(!navigator.onLine){show('Hors ligne','n');return}
+    const u=await user();if(!u){show('Non connecté','n');if(manual)accountDialog();return}
+    busy=true;show('Synchronisation…','n');
+    try{if(!(await meta('modInit'))){for(const s of SYNCED)for(const o of await getAll(s))if(!o._mod){o._mod=2;await put(s,o,true)}await setMeta('modInit',1)}
+      const up=new Set(await meta('uploaded')||[]);
+      const a=await pull(c,up);const b=await push(c,up);await setMeta('uploaded',[...up]);await setMeta('lastSync',Date.now());
+      show('Synchronisé '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),'g');
+      if(manual)toast(`Synchronisation terminée : ${a} reçu(s), ${b} envoyé(s)`);
+      if(a&&!D.open&&!document.querySelector('dialog[open]')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))route()}
+    catch(e){console.error(e);show('Erreur de synchro','r');if(manual)toast('Synchronisation impossible : '+(e.message||e),8000)}
+    finally{busy=false}}
+  function soon(){clearTimeout(tmr);tmr=setTimeout(()=>run(false),4000)}
+  return{run,soon,client,user,cfg,setCfg,meta,get state(){return state}};
+})();
+async function addTomb(store,id){const t=(((await get('meta','tombs'))||{}).v)||[];t.push({store,id,t:Date.now()});await req(st('meta','readwrite').put({k:'tombs',v:t}))}
+async function accountDialog(){
+  const c=Sync.cfg(),u=await Sync.user();const last=await Sync.meta('lastSync');
+  if(!c.url||!c.key){
+    dlg(`<div class="dh"><h2>Serveur de synchronisation</h2></div><div class="db"><div style="font-size:14px;color:var(--mute)">Saisissez une seule fois les informations du projet Supabase (Project Settings → API).</div>
+    <div><label class="l">URL du projet</label><input type="text" id="aU" placeholder="https://xxxx.supabase.co" value="${esc(c.url)}"></div>
+    <div><label class="l">Clé « anon public »</label><input type="text" id="aK" value="${esc(c.key)}"></div></div>
+    <div class="df"><button class="btn" data-close>Annuler</button><button class="btn red" id="aOk">Enregistrer</button></div>`);
+    $('#aOk').onclick=()=>{const url=$('#aU').value.trim().replace(/\/+$/,''),key=$('#aK').value.trim();if(!/^https:\/\/.+/.test(url)||key.length<20){toast('URL ou clé invalide');return}Sync.setCfg({url,key});accountDialog()};return}
+  if(!u){
+    dlg(`<div class="dh"><h2>Connexion</h2></div><div class="db"><div style="font-size:14px;color:var(--mute)">Connectez-vous avec le compte KARAKTER pour retrouver les projets sur tous vos appareils.</div>
+    <div><label class="l">E-mail</label><input type="text" id="aE" inputmode="email" autocomplete="username" value="${esc(localStorage.getItem('kc_mail')||'')}"></div>
+    <div><label class="l">Mot de passe</label><input type="password" id="aP" autocomplete="current-password" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px"></div>
+    <div id="aErr" style="color:var(--red);font-size:13px"></div></div>
+    <div class="df"><button class="btn left" id="aSrv">Serveur…</button><button class="btn" data-close>Annuler</button><button class="btn red" id="aIn">Se connecter</button></div>`);
+    $('#aSrv').onclick=()=>{Sync.setCfg({url:'',key:''});accountDialog()};
+    $('#aIn').onclick=async()=>{if(!navigator.onLine){$('#aErr').textContent='Pas de réseau : la connexion se fait une seule fois avec du réseau.';return}
+      const b=$('#aIn');b.disabled=true;const {error}=await Sync.client().auth.signInWithPassword({email:$('#aE').value.trim(),password:$('#aP').value});b.disabled=false;
+      if(error){$('#aErr').textContent='Connexion refusée : '+error.message;return}try{localStorage.setItem('kc_mail',$('#aE').value.trim())}catch(e){}closeDlg();toast('Connecté');Sync.run(true)};return}
+  dlg(`<div class="dh"><h2>Compte</h2></div><div class="db"><div>Connecté : <b>${esc(u.email)}</b></div>
+  <div style="font-size:14px;color:var(--mute)">Dernière synchronisation : ${last?fmtDT(last):'jamais'}<br>Les modifications sont envoyées automatiquement dès qu'il y a du réseau. Hors ligne, tout reste enregistré sur l'appareil et part à la prochaine connexion.</div>
+  <button class="btn red" id="aSy">Synchroniser maintenant</button></div>
+  <div class="df"><button class="btn left" id="aOut">Se déconnecter</button><button class="btn" data-close>Fermer</button></div>`);
+  $('#aSy').onclick=()=>{closeDlg();Sync.run(true)};
+  $('#aOut').onclick=async()=>{closeDlg();if(!await confirmBox('Se déconnecter ?','Les données restent sur cet appareil ; la synchronisation s\'arrête jusqu\'à la prochaine connexion.','Se déconnecter'))return;await Sync.client().auth.signOut();Sync.run(false);toast('Déconnecté')};
+}
 /* ================= démarrage ================= */
-const netUp=()=>{$('#net').hidden=navigator.onLine};addEventListener('online',netUp);addEventListener('offline',netUp);netUp();
+const netUp=()=>{$('#net').hidden=navigator.onLine;if(navigator.onLine&&typeof Sync!=='undefined')Sync.run(false)};setInterval(()=>Sync.run(false),180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)Sync.run(false)});$('#bAcc').onclick=()=>accountDialog();addEventListener('online',netUp);addEventListener('offline',netUp);netUp();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('Nouvelle version installée : fermez et rouvrez l\'appli.',8000);had=true})}
-(async()=>{try{db=await openDB();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();await seed();route()}catch(e){view.innerHTML='<div class="empty">Stockage indisponible sur ce navigateur : '+esc(e.message)+'</div>'}})();
+(async()=>{try{db=await openDB();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();await seed();route();setTimeout(()=>Sync.run(false),1500)}catch(e){view.innerHTML='<div class="empty">Stockage indisponible sur ce navigateur : '+esc(e.message)+'</div>'}})();
 })();
