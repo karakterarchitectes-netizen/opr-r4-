@@ -336,7 +336,8 @@ function settingsView(p){
 /* ================= export / import ================= */
 const ext=b=>(b&&b.type||'').includes('png')?'png':(b&&b.type||'').includes('webp')?'webp':'jpg';
 async function exportZip(p){
-  toast('Préparation de l\'export…',8000);
+  dlg(`<div class="dh"><h2>Export du projet</h2></div><div class="db"><div id="exMsg">Préparation de l'export…</div></div><div class="df"><button class="btn" data-close>Fermer</button></div>`);
+  try{
   const z=new JSZip();const plans=await byProj('plans',p.id),obs=await byProj('obs',p.id);
   const pj={...p};delete pj.cover;delete pj.fond;if(p.cover){z.file('cover.jpg',p.cover);pj.coverFile='cover.jpg'}if(p.fond){z.file('fond.jpg',p.fond);pj.fondFile='fond.jpg'}
   const P={format:'karakter-chantier-1',export:new Date().toISOString(),project:pj,plans:[],obs:[]};
@@ -345,14 +346,21 @@ async function exportZip(p){
   z.file('projet.json',JSON.stringify(P,null,1));
   const csv=['N;Plan;Piece;Lot;Entreprise;Observation;Statut;Relevee le;Levee le'].concat(P.obs.map(o=>{const l=p.lots.find(x=>x[0]===o.lot)||[];return [o.n,(plans.find(x=>x.id===o.planId)||{nom:'Hors plan'}).nom,o.piece,o.lot,l[2]||'',o.texte,STAT[o.statut],fmtD(o.cree),fmtD(o.leve)].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')}));
   z.file('observations.csv','﻿'+csv.join('\n'));
-  const blob=await z.generateAsync({type:'blob'});
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'},m=>{const e=$('#exMsg');if(e)e.textContent=`Préparation de l'export… ${Math.round(m.percent)} %`});
   deliver(blob,`${fsafe(p.nom)}_${today()}.zip`,'application/zip');
+  }catch(e){console.error(e);const m=$('#exMsg');if(m)m.textContent='Échec de l\'export : '+(e&&e.message||e)+'. Faites une capture de ce message.';else toast('Échec de l\'export : '+(e&&e.message||e),10000)}
 }
 function deliver(blob,name,type){
-  const f=new File([blob],name,{type});const url=URL.createObjectURL(blob);
-  dlg(`<div class="dh"><h2>Fichier prêt</h2></div><div class="db"><div>${esc(name)} (${Math.round(blob.size/1024)} Ko)</div>
-  <a class="btn red" href="${url}" download="${esc(name)}" target="_blank" rel="noopener">Ouvrir / télécharger</a>${navigator.canShare&&navigator.canShare({files:[f]})?'<button class="btn" id="shr">Partager (mail, AirDrop, Fichiers…)</button>':''}</div><div class="df"><button class="btn" data-close>Fermer</button></div>`);
-  if($('#shr'))$('#shr').onclick=()=>navigator.share({files:[f],title:name}).catch(()=>{});
+  const url=URL.createObjectURL(blob);const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  dlg(`<div class="dh"><h2>Fichier prêt</h2></div><div class="db"><div><b>${esc(name)}</b> (${blob.size>1048576?(blob.size/1048576).toFixed(1)+' Mo':Math.round(blob.size/1024)+' Ko'})</div>
+  ${navigator.share?'<button class="btn red" id="shr">Partager / Enregistrer dans Fichiers</button>':''}
+  <a class="btn ${navigator.share?'':'red'}" id="dl" href="${url}" download="${esc(name)}">Télécharger</a>
+  <div id="shMsg" style="font-size:13px;color:var(--mute)">${ios?'Sur iPad : touchez « Partager », puis « Enregistrer dans Fichiers », Mail, AirDrop ou OneDrive.':''}</div></div><div class="df"><button class="btn" data-close>Fermer</button></div>`);
+  if($('#shr'))$('#shr').onclick=async()=>{const m=$('#shMsg');
+    for(const t of [type,'application/octet-stream']){const f=new File([blob],name,{type:t});
+      try{await navigator.share({files:[f]});m.textContent='Fichier partagé.';return}
+      catch(e){if(e&&e.name==='AbortError'){m.textContent='Partage annulé.';return}m.textContent='Partage refusé ('+(e&&e.name||'erreur')+'), nouvel essai…'}}
+    m.textContent='Le partage ne fonctionne pas ici : utilisez « Télécharger ».'};
 }
 function importZip(){
   const i=document.createElement('input');i.type='file';i.accept='.zip,application/zip';
