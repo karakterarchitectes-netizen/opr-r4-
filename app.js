@@ -118,7 +118,7 @@ async function route(){
   if(leaveView){leaveView();leaveView=null}
   const h=location.hash.replace(/^#\/?/,'').split('/');
   try{
-    if(h[0]==='p'&&h[1]){const p=norm(await get('projects',h[1]));if(!p){location.hash='#/';return}
+    if(h[0]==='p'&&h[1]){const p=norm(await get('projects',h[1]));if(!p){location.hash='#/';return}CUR_P=p;
       if(h[2]==='plan'&&h[3]){setTabs(p.id,'plans');return planView(p,h[3],h[4])}
       let tab=h[2]||'visites';if(tab==='rapport')tab='visites';
       setTop(p.nom,p.adresse||'','');setTabs(p.id,tab);
@@ -237,7 +237,7 @@ async function planView(p,plid,openId){
   function vis(o){const fl=$('#fLot').value,fs=$('#fSt').value;return(!fl||o.lot===fl)&&(!fs||(fs==='ouv'?o.statut!=='levee':o.statut===fs))}
   function render(){
     const pins=$('#pins');if(!pins)return;pins.textContent='';
-    for(const o of OBS){const b=document.createElement('button');b.className=`pin ${o.statut}${vis(o)?'':' dim'}`;b.style.left=o.x+'px';b.style.top=o.y+'px';b.textContent=o.n;b.onclick=()=>detail(o.id);pins.append(b)}
+    for(const o of OBS){const b=document.createElement('button');b.className=`pin ${o.statut}${vis(o)?'':' dim'}`;pinStyle(b,p,o);b.style.left=o.x+'px';b.style.top=o.y+'px';b.textContent=o.n;b.onclick=()=>detail(o.id);pins.append(b)}
     if(tmp){const b=document.createElement('div');b.className='pin tmp';b.style.left=tmp.x+'px';b.style.top=tmp.y+'px';b.textContent='+';pins.append(b)}
     const list=$('#list');list.innerHTML=listHTML(OBS.filter(vis),p);
     list.querySelectorAll('[data-o]').forEach(li=>li.onclick=()=>{const o=OBS.find(x=>x.id===li.dataset.o);zoomTo(o.x,o.y,win,win*.75);detail(o.id)});
@@ -249,7 +249,7 @@ async function planView(p,plid,openId){
 }
 function listHTML(list,p,showPlan,plans){
   if(!list.length)return '<div class="empty">Aucune observation. Touchez « + Observation » puis l\'endroit sur le plan.</div>';
-  return list.map(o=>`<li data-o="${esc(o.id)}"><span class="no ${o.statut}">${o.n}</span><div><div class="m">${esc(o.piece||'')}${showPlan&&plans?' · '+esc((plans.find(x=>x.id===o.planId)||{}).nom||'Hors plan'):''} · Lot ${esc(o.lot)} · ${STAT[o.statut]}</div><div class="t">${esc(o.texte)}</div></div>${o.photos&&o.photos[0]?`<img loading="lazy" alt="" src="${burl('ph'+o.id+'_0_'+(o.v||0),o.photos[0])}">`:'<span></span>'}</li>`).join('')}
+  return list.map(o=>`<li data-o="${esc(o.id)}"><span class="no ${o.statut}" style="background:${pinColor(p,o)};color:${inkOn(pinColor(p,o))}">${o.n}</span><div><div class="m">${esc(o.piece||'')}${showPlan&&plans?' · '+esc((plans.find(x=>x.id===o.planId)||{}).nom||'Hors plan'):''} · Lot ${esc(o.lot)} · ${STAT[o.statut]}</div><div class="t">${esc(o.texte)}</div></div>${o.photos&&o.photos[0]?`<img loading="lazy" alt="" src="${burl('ph'+o.id+'_0_'+(o.v||0),o.photos[0])}">`:'<span></span>'}</li>`).join('')}
 const lotEnt=(p,c)=>{const l=p.lots.find(x=>x[0]===c);if(l&&l[3]){const k=(p.intervenants||[]).find(i=>i.id===l[3]);if(k)return k.societe||k.contact}if(l&&l[2])return l[2];const i=(p.intervenants||[]).find(i=>i.role==='Entreprise'&&(i.lots||'').split(/[,;\s]+/).some(x=>x===c||x.padStart(2,'0')===c));return i?i.societe:''};
 const lotName=(p,c)=>{if(c==='00')return 'Généralités';const l=p.lots.find(x=>x[0]===c);const e=lotEnt(p,c);return l?`Lot ${l[0]} – ${l[1]}${e?' · '+e:''}`:'Lot '+c};
 function nearestRoom(pl,x,y){if(!pl.rooms||!pl.rooms.length)return '';return pl.rooms.reduce((b,r)=>{const d=(r.x-x)**2+(r.y-y)**2;return d<b.d?{r,d}:b},{r:null,d:Infinity}).r.n}
@@ -289,7 +289,7 @@ function obsDialog(p,pl,o,pos,ALL,onCancel,onSaved){
 /* ---------- fiche d'une observation ---------- */
 function detailDialog(p,pl,o,ALL,reload){
   const ph=(o.photos||[]);let cur=0;
-  dlg(`<div class="dh"><span class="no ${o.statut}" style="width:40px;height:40px">${o.n}</span><h2>${esc(o.piece||'Observation')}</h2><button class="btn" data-close aria-label="Fermer">✕</button></div><div class="db">
+  dlg(`<div class="dh"><span class="no ${o.statut}" style="width:40px;height:40px;background:${pinColor(p,o)};color:${inkOn(pinColor(p,o))}">${o.n}</span><h2>${esc(o.piece||'Observation')}</h2><button class="btn" data-close aria-label="Fermer">✕</button></div><div class="db">
   ${ph.length?`<img class="big" id="dBig" alt="Photo"><div class="photos" id="dTh">${ph.length>1?ph.map((b,i)=>`<img data-i="${i}" src="${burl('ph'+o.id+'_'+i+'_'+(o.v||0),b)}" alt="" style="width:64px;height:64px;cursor:pointer">`).join(''):''}</div>`:'<div class="empty" style="padding:10px">Pas de photo</div>'}
   <div style="font-size:16px;overflow-wrap:anywhere">${esc(o.texte)}</div>
   <div style="font-size:13px;color:var(--mute)">${esc(lotName(p,o.lot))}<br>${esc(pl?pl.nom:'Hors plan')} · relevée le ${fmtDT(o.cree)}${o.leve?' · levée le '+fmtDT(o.leve):''}</div>
@@ -297,7 +297,7 @@ function detailDialog(p,pl,o,ALL,reload){
   <div class="df"><button class="btn left" id="dDel">Supprimer</button><button class="btn" id="dEdit">Modifier</button><button class="btn" data-close>Fermer</button></div>`);
   const show=i=>{cur=i;$('#dBig').src=burl('ph'+o.id+'_'+i+'_'+(o.v||0),ph[i])};if(ph.length)show(0);
   D.querySelectorAll('#dTh img').forEach(im=>im.onclick=()=>show(+im.dataset.i));
-  D.querySelectorAll('#dSt button').forEach(b=>b.onclick=async()=>{if(o.statut===b.dataset.s)return;o.statut=b.dataset.s;o.leve=o.statut==='levee'?Date.now():null;await put('obs',o);D.querySelectorAll('#dSt button').forEach(x=>x.classList.toggle('on',x===b));D.querySelector('.dh .no').className='no '+o.statut;await reload()});
+  D.querySelectorAll('#dSt button').forEach(b=>b.onclick=async()=>{if(o.statut===b.dataset.s)return;o.statut=b.dataset.s;o.leve=o.statut==='levee'?Date.now():null;await put('obs',o);D.querySelectorAll('#dSt button').forEach(x=>x.classList.toggle('on',x===b));{const e=D.querySelector('.dh .no');e.className='no '+o.statut;e.style.background=pinColor(p,o);e.style.color=inkOn(pinColor(p,o))}await reload()});
   $('#dEdit').onclick=()=>{closeDlg();setTimeout(()=>obsDialog(p,pl,o,o,ALL,null,reload),0)};
   $('#dDel').onclick=async()=>{closeDlg();if(await confirmBox(`Supprimer l'observation ${o.n} ?`,'La pastille et ses photos seront supprimées. Les autres numéros ne changent pas.')){await del('obs',o.id);await reload();toast('Observation supprimée')}};
 }
@@ -543,7 +543,7 @@ function visitRems(all,v,prev){const D=v.date||'9999';return all.filter(o=>o.kin
 /* ================= rapport de visite (PDF sur fond de page) ================= */
 const pdfTxt=s=>String(s??'').replace(/œ/g,'oe').replace(/Œ/g,'OE').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/–|—/g,'-').replace(/…/g,'...').replace(/→/g,'->').replace(/[^\x00-\xFF\n]/g,'');
 async function imgData(src,max,q=.82){const im=await loadImg(src);const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return{d:c.toDataURL('image/jpeg',q),r:c.width/c.height}}
-const FONDS={};
+const FONDS={};let WLOGO=null;
 async function buildVisitReport(p,v,lot,prev,onlyIf){
   const {jsPDF}=window.jspdf;const plans=(await byProj('plans',p.id)).sort((a,b)=>(a.ordre||0)-(b.ordre||0));const all=await byProj('obs',p.id);
   const R=visitRems(all,v,prev).filter(r=>!lot||r.lot===lot).sort((a,b)=>a.lot.localeCompare(b.lot,'fr',{numeric:true})||(a.pose||'').localeCompare(b.pose||''));
@@ -556,7 +556,19 @@ async function buildVisitReport(p,v,lot,prev,onlyIf){
   const head=()=>{doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(110);doc.text(pdfTxt(p.nom),M,14);doc.text(pdfTxt(titre+(lot?' - '+lotName(p,lot):'')),M,18)};
   const np=()=>{doc.addPage();bg();head();return TOP};
   const H2=(t,y)=>{if(y+16>BOT)y=np();doc.setFillColor(...RED);doc.rect(M,y,2,6,'F');doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.setTextColor(20);doc.text(pdfTxt(t),M+5,y+4.6);return y+10};
-  bg();
+  /* page de garde : fond rouge, logo KARAKTER blanc */
+  {if(!WLOGO){const im=await loadImg('logo_w.png');const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);WLOGO={d:c.toDataURL('image/png'),r:im.naturalWidth/im.naturalHeight}}
+   doc.setFillColor(...RED);doc.rect(0,0,210,297,'F');const lh=46;doc.addImage(WLOGO.d,'PNG',(210-lh*WLOGO.r)/2,40,lh*WLOGO.r,lh);
+   doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(24);const nl=doc.splitTextToSize(pdfTxt(p.nom),170);doc.text(nl,105,118,{align:'center'});let cy=118+nl.length*10;
+   doc.setFont('helvetica','normal');doc.setFontSize(12);if(p.adresse){doc.text(pdfTxt(p.adresse),105,cy,{align:'center'});cy+=8}
+   doc.setDrawColor(255);doc.setLineWidth(.6);doc.line(70,cy+6,140,cy+6);cy+=22;
+   doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(pdfTxt(`${v.objet.toUpperCase()} N°${v.n}`),105,cy,{align:'center'});cy+=10;
+   doc.setFont('helvetica','normal');doc.setFontSize(13);doc.text(pdfTxt(`du ${new Date((v.date||today())+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`),105,cy,{align:'center'});cy+=8;
+   const zn=(plans.find(x=>x.id===v.planId)||{}).nom;doc.setFontSize(11);doc.text(pdfTxt([v.phase,zn?'Zone '+zn:'',lot?lotName(p,lot):''].filter(Boolean).join('  -  ')),105,cy,{align:'center'});
+   if(p.cover){const c=await imgData(p.cover,1600);const w=130,h=Math.min(w/c.r,80);const w2=h*c.r;doc.addImage(c.d,'JPEG',105-w2/2,cy+12,w2,h)}
+   doc.setFontSize(9);doc.text(pdfTxt(`${p.redacteur||'KARAKTER architectes'} - 19, rue Docteur Soubise - 92260 Fontenay-aux-Roses`),105,282,{align:'center'});
+   doc.setLineWidth(.2);doc.addPage()}
+  bg();head();
   /* informations du projet */
   let y=TOP+2;doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(20);const tl=doc.splitTextToSize(pdfTxt(p.nom),W-2*M);doc.text(tl,M,y+6);y+=tl.length*7+3;
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(80);doc.text(pdfTxt([p.adresse,p.typeConstr].filter(Boolean).join('  -  ')),M,y+2);y+=8;
@@ -604,7 +616,7 @@ async function buildVisitReport(p,v,lot,prev,onlyIf){
       const lines=doc.splitTextToSize(pdfTxt(o.texte||''),W-M-tx0);const H=Math.max(hasLoc||ph?39:0,lines.length*4.4+16);
       if(o.lot!==cur){if(y+H+11>BOT)y=np();cur=o.lot;doc.setFillColor(238,238,238);doc.rect(M,y,W-2*M,6.5,'F');doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(20);doc.text(pdfTxt(lotName(p,o.lot)),M+2,y+4.5);y+=9}
       if(y+H>BOT)y=np();
-      doc.setFillColor(...col(o.statut));doc.circle(M+4.5,y+4.5,4,'F');doc.setTextColor(255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.text(String(o.n),M+4.5,y+5.7,{align:'center'});
+      {const pc=pinColor(p,o);doc.setFillColor(...hexRgb(pc));doc.circle(M+4.5,y+4.5,4,'F');doc.setTextColor(...hexRgb(inkOn(pc)))}doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.text(String(o.n),M+4.5,y+5.7,{align:'center'});
       let x0=M+11;
       if(hasLoc){const im=imgs[pl.id];const ww=Math.max(pl.w,pl.h)*.09,hh=ww*.7;const c=document.createElement('canvas');c.width=420;c.height=294;const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,420,294);cx.drawImage(im,o.x-ww/2,o.y-hh/2,ww,hh,0,0,420,294);pinOn(cx,210,147,14,o);doc.addImage(c.toDataURL('image/jpeg',.8),'JPEG',x0,y,46,32.2);doc.setDrawColor(180);doc.rect(x0,y,46,32.2);x0+=49}
       if(ph){try{const d=await imgData(burl('ph'+o.id+'_0_'+(o.v||0),ph),700,.8);const bh=34,bw=Math.min(50,bh*d.r);doc.addImage(d.d,'JPEG',x0,y,bw,bw/d.r)}catch(e){}x0+=53}
@@ -619,20 +631,27 @@ async function buildVisitReport(p,v,lot,prev,onlyIf){
   /* signatures */
   if(v.signatures){if(y+60>BOT)y=np();y=H2('Signatures',y);const S=p.intervenants.filter(c=>v.presences[c.id]==='P'&&(!lot||!/^lot/i.test(c.role)||c.lots===lot));const L=S.length?S:p.intervenants.slice(0,4);const bw=(W-2*M-6)/2;
     L.forEach((c,k)=>{const bx=M+(k%2)*(bw+6);if(k%2===0&&k>0)y+=34;if(y+32>BOT){y=np()}doc.setDrawColor(160);doc.rect(bx,y,bw,30);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(30);doc.text(pdfTxt(c.role),bx+3,y+5);doc.setFont('helvetica','normal');doc.setTextColor(90);doc.text(pdfTxt(cLabel(c)),bx+3,y+9.5)});y+=36}
-  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(110);doc.text(`${i}/${n}`,W-M,282,{align:'right'})}
+  const n=doc.getNumberOfPages();for(let i=2;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(110);doc.text(`${i}/${n}`,W-M,282,{align:'right'})}
   return{blob:doc.output('blob'),n:R.length+O.length};
 }
 const fmtISO=t=>{const d=new Date(t);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const hexRgb=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return[136,136,136];const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255]};
-function pinOn(x,cx,cy,r,o){x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=o.statut==='levee'?'#1f8a4c':o.statut==='encours'?'#c77700':'#d71920';x.fill();x.lineWidth=Math.max(2,r*.18);x.strokeStyle='#fff';x.stroke();
-  x.fillStyle='#fff';x.font=`bold ${Math.round(r*1.05)}px Helvetica,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(o.n),cx,cy+r*.05)}
+/* couleur des pastilles : couleur du lot, gris quand la réserve est levée */
+const GREY_LEVEE='#9aa0a6';
+let CUR_P=null;
+function lotColor(p,c){const l=((p||CUR_P||{}).lots||[]).find(x=>x[0]===c);return l&&l[4]?l[4]:'#d71920'}
+const pinColor=(p,o)=>o.statut==='levee'?GREY_LEVEE:lotColor(p,o.lot);
+const inkOn=h=>{const [r,g,b]=hexRgb(h);return (r*299+g*587+b*114)/1000>165?'#1a1a1a':'#ffffff'};
+function pinStyle(el,p,o){const c=pinColor(p,o);el.style.background=c;el.style.color=inkOn(c);if(o.statut==='encours')el.style.boxShadow='0 0 0 3px #ffb020,0 2px 6px rgba(0,0,0,.35)'}
+function pinOn(x,cx,cy,r,o){const pc=pinColor(null,o);x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=pc;x.fill();x.lineWidth=Math.max(2,r*.18);x.strokeStyle=o.statut==='encours'?'#ffb020':'#fff';x.stroke();
+  x.fillStyle=inkOn(pc);x.font=`bold ${Math.round(r*1.05)}px Helvetica,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(o.n),cx,cy+r*.05)}
 
 
 /* ================= compte et synchronisation (Supabase) ================= */
 const KC_DEFAULT={url:'https://oofxnqbuxsrrkygmbexy.supabase.co',key:'sb_publishable_SaTN75JXF2SmED7n7fxtCw_gom1GNZh'};
 const Sync=(()=>{
   let cli=null,busy=false,tmr=null,state='';
-  const cfg=()=>{try{const c=JSON.parse(localStorage.getItem('kc_cfg')||'null');return c&&c.url?c:KC_DEFAULT}catch(e){return KC_DEFAULT}};
+  const cfg=()=>{if(KC_DEFAULT.url&&KC_DEFAULT.key)return KC_DEFAULT;try{const c=JSON.parse(localStorage.getItem('kc_cfg')||'null');return c&&c.url&&c.key?c:KC_DEFAULT}catch(e){return KC_DEFAULT}};
   const setCfg=c=>{try{localStorage.setItem('kc_cfg',JSON.stringify(c))}catch(e){}cli=null};
   function client(){const c=cfg();if(!c.url||!c.key||!window.supabase)return null;if(!cli){cli=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'kc_auth'}})}return cli}
   async function user(){const c=client();if(!c)return null;try{const {data}=await c.auth.getSession();return data&&data.session?data.session.user:null}catch(e){return null}}
@@ -699,8 +718,7 @@ async function accountDialog(){
     <div><label class="l">E-mail</label><input type="text" id="aE" inputmode="email" autocomplete="username" value="${esc(localStorage.getItem('kc_mail')||'')}"></div>
     <div><label class="l">Mot de passe</label><input type="password" id="aP" autocomplete="current-password" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px"></div>
     <div id="aErr" style="color:var(--red);font-size:13px"></div></div>
-    <div class="df"><button class="btn left" id="aSrv">Serveur…</button><button class="btn" data-close>Annuler</button><button class="btn red" id="aIn">Se connecter</button></div>`);
-    $('#aSrv').onclick=()=>{Sync.setCfg({url:'',key:''});accountDialog()};
+    <div class="df"><button class="btn" data-close>Annuler</button><button class="btn red" id="aIn">Se connecter</button></div>`);
     $('#aIn').onclick=async()=>{if(!navigator.onLine){$('#aErr').textContent='Pas de réseau : la connexion se fait une seule fois avec du réseau.';return}
       const b=$('#aIn');b.disabled=true;const {error}=await Sync.client().auth.signInWithPassword({email:$('#aE').value.trim(),password:$('#aP').value});b.disabled=false;
       if(error){$('#aErr').textContent='Connexion refusée : '+error.message;return}try{localStorage.setItem('kc_mail',$('#aE').value.trim())}catch(e){}closeDlg();toast('Connecté');Sync.run(true)};return}
