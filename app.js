@@ -43,6 +43,20 @@ async function saveAllPhotos(pid,msg){const all=(await byProj('obs',pid)).filter
     const ok=await shareToPhotos(part,null);k+=part.length;msg.innerHTML='';if(!ok&&k===part.length){msg.textContent='Enregistrement annulé ou impossible.';return}
     if(k<F.length){const b=document.createElement('button');b.className='btn red';b.textContent=`Lot suivant (${Math.min(20,F.length-k)} photos, ${F.length-k} restantes)`;b.onclick=step;msg.append(b)}else msg.textContent=`${F.length} photo(s) proposées à l'enregistrement.`};
   msg.textContent=`${F.length} photo(s) à enregistrer, par lots de 20.`;const b=document.createElement('button');b.className='btn red';b.style.marginLeft='8px';b.textContent='Commencer';b.onclick=step;msg.append(b)}
+/* restauration de photos (fichier préparé à partir d'un rapport) : complète seulement les photos manquantes ou illisibles */
+async function photoOk(b){try{if(!b)return false;const x=await b.slice(0,64).arrayBuffer();return x.byteLength>0}catch(e){return false}}
+async function restorePhotos(z){
+  const R=JSON.parse(await z.file('restore.json').async('string'));const ps=await getAll('projects');
+  const p=ps.find(x=>x.id===R.project)||ps.find(x=>/ecquevilly/i.test(x.nom));if(!p){toast('Projet à restaurer introuvable sur cet appareil');return}
+  dlg(`<div class="dh"><h2>Restauration des photos</h2></div><div class="db"><div id="rsMsg">Analyse…</div></div><div class="df"><button class="btn" data-close>Fermer</button></div>`);
+  const obs=(await byProj('obs',p.id)).filter(o=>o.kind!=='rem');let done=0,kept=0,none=0;
+  for(const [n,files] of Object.entries(R.photos||{})){const o=obs.find(x=>String(x.n)===n);if(!o){none++;continue}
+    let good=0;for(const b of o.photos||[])if(await photoOk(b))good++;
+    if(good>0&&good>=(o.photos||[]).length){kept++;continue}
+    const blobs=[];for(const fp of files){const zf=z.file(fp);if(zf)blobs.push(new Blob([await zf.async('arraybuffer')],{type:'image/jpeg'}))}
+    if(!blobs.length)continue;o.photos=blobs;o.v=(o.v||0)+1;await put('obs',o);done++;$('#rsMsg').textContent=`Restauration… ${done}`}
+  $('#rsMsg').textContent=`${done} photo(s) remise(s) sous leur pastille · ${kept} observation(s) avaient déjà une photo lisible (inchangées) · ${none} numéro(s) introuvable(s) dans « ${p.nom} ».`;
+}
 /* diagnostic : chaque photo est-elle encore lisible ? */
 async function checkPhotos(pid){const raw=await req(st('obs','readonly').index('projectId').getAll(pid));let obs=0,ref=0,ok=0,bad=0,empty=0;
   for(const o of raw){if(o.kind==='rem'&&!(o.photos||[]).length)continue;obs++;const ph=o.photos||[];if(!ph.length)empty++;
@@ -400,7 +414,9 @@ function deliver(blob,name,type){
 }
 function importZip(){
   const i=document.createElement('input');i.type='file';i.accept='.zip,application/zip';
-  i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const z=await JSZip.loadAsync(f);const P=JSON.parse(await z.file('projet.json').async('string'));
+  i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const z=await JSZip.loadAsync(f);
+    if(z.file('restore.json'))return restorePhotos(z);
+    const P=JSON.parse(await z.file('projet.json').async('string'));
     if(!P.project)throw new Error('fichier non reconnu');
     if(await get('projects',P.project.id)&&!await confirmBox('Remplacer le projet « '+P.project.nom+' » ?','Ce projet existe déjà sur cette tablette. Il sera remplacé par le contenu du fichier.','Remplacer'))return;
     for(const o of await byProj('obs',P.project.id))await del('obs',o.id);for(const pl of await byProj('plans',P.project.id)){await del('plans',pl.id);dropUrl('plan'+pl.id)}
