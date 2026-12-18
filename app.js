@@ -115,7 +115,7 @@ function setTop(title,sub,btns=''){$('#tTitle').textContent=title;$('#tSub').tex
 function setTabs(pid,on){const t=$('#tabs');if(!pid){t.hidden=true;return}t.hidden=false;
   t.innerHTML=`<a href="#/" class="rh">${svg('home')}<span>Projets</span></a>`+[['reglages','info','Informations'],['plans','plans','Plans'],['visites','visites','Visites'],['obs','obs','Observations'],['rem','rem','Remarques']].map(([k,i,l])=>`<a href="#/p/${esc(pid)}/${k}" class="${on===k?'on':''}">${svg(i)}<span>${l}</span></a>`).join('')}
 async function route(){
-  if(leaveView){leaveView();leaveView=null}
+  if(leaveView){const f=leaveView;leaveView=null;try{await f()}catch(e){}}
   const h=location.hash.replace(/^#\/?/,'').split('/');
   try{
     if(h[0]==='p'&&h[1]){const p=norm(await get('projects',h[1]));if(!p){location.hash='#/';return}CUR_P=p;
@@ -251,7 +251,7 @@ function listHTML(list,p,showPlan,plans){
   if(!list.length)return '<div class="empty">Aucune observation. Touchez « + Observation » puis l\'endroit sur le plan.</div>';
   return list.map(o=>`<li data-o="${esc(o.id)}"><span class="no ${o.statut}" style="background:${pinColor(p,o)};color:${inkOn(pinColor(p,o))}">${o.n}</span><div><div class="m">${esc(o.piece||'')}${showPlan&&plans?' · '+esc((plans.find(x=>x.id===o.planId)||{}).nom||'Hors plan'):''} · Lot ${esc(o.lot)} · ${STAT[o.statut]}</div><div class="t">${esc(o.texte)}</div></div>${o.photos&&o.photos[0]?`<img loading="lazy" alt="" src="${burl('ph'+o.id+'_0_'+(o.v||0),o.photos[0])}">`:'<span></span>'}</li>`).join('')}
 const lotEnt=(p,c)=>{const l=p.lots.find(x=>x[0]===c);if(l&&l[3]){const k=(p.intervenants||[]).find(i=>i.id===l[3]);if(k)return k.societe||k.contact}if(l&&l[2])return l[2];const i=(p.intervenants||[]).find(i=>i.role==='Entreprise'&&(i.lots||'').split(/[,;\s]+/).some(x=>x===c||x.padStart(2,'0')===c));return i?i.societe:''};
-const lotName=(p,c)=>{if(c==='00')return 'Généralités';const l=p.lots.find(x=>x[0]===c);const e=lotEnt(p,c);return l?`Lot ${l[0]} – ${l[1]}${e?' · '+e:''}`:'Lot '+c};
+const lotName=(p,c)=>{if(c==='00'&&!(p.lots||[]).some(x=>x[0]==='00'))return 'Généralités';const l=p.lots.find(x=>x[0]===c);const e=lotEnt(p,c);return l?`Lot ${l[0]} – ${l[1]}${e?' · '+e:''}`:'Lot '+c};
 function nearestRoom(pl,x,y){if(!pl.rooms||!pl.rooms.length)return '';return pl.rooms.reduce((b,r)=>{const d=(r.x-x)**2+(r.y-y)**2;return d<b.d?{r,d}:b},{r:null,d:Infinity}).r.n}
 
 /* ---------- saisie / modification d'une observation ---------- */
@@ -367,11 +367,11 @@ function settingsView(p){
   $('#addC').onclick=()=>{C.push({id:uid('i'),role:'',contact:'',societe:'',email:'',tel:'',lots:''});mark();drawC();const r=$('#tC tbody').lastElementChild;r.querySelector('input').focus()};
   $('#addL').onclick=()=>{const n=L.reduce((m,l)=>Math.max(m,parseInt(l[0])||0),0)+1;L.push([String(n).padStart(2,'0'),'','','',LOTCOL[L.length%LOTCOL.length]]);mark();drawL();$('#tL tbody').lastElementChild.querySelector('[data-k="1"]').focus()};
   const save=async()=>{for(const l of L){const c=C.find(x=>x.id===l[3]);if(c){l[2]=c.societe;c.lots=l[0]}}
-    Object.assign(p,{nom:$('#sNom').value.trim()||p.nom,adresse:$('#sAdr').value.trim(),typeConstr:$('#sType').value.trim(),numero:$('#sNum').value.trim(),redacteur:$('#sRed').value.trim(),livre:$('#sLiv').checked,cover,fond,intervenants:C.filter(c=>c.role||c.contact||c.societe),lots:L.filter(l=>l[0]||l[1]),pieces:$('#sPieces').value.split('\n').map(s=>s.trim()).filter(Boolean)});
+    Object.assign(p,{nom:$('#sNom').value.trim()||p.nom,adresse:$('#sAdr').value.trim(),typeConstr:$('#sType').value.trim(),numero:$('#sNum').value.trim(),redacteur:$('#sRed').value.trim(),livre:$('#sLiv').checked,cover,fond,intervenants:C.filter(c=>c.role||c.contact||c.societe),lots:L.filter(l=>l[0]||l[1]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'fr',{numeric:true})),pieces:$('#sPieces').value.split('\n').map(s=>s.trim()).filter(Boolean)});
     p.moa=(p.intervenants.find(i=>/ouvrage/i.test(i.role)&&!/assist/i.test(i.role))||{}).societe||p.moa||'';
     await put('projects',p);dropUrl('cov'+p.id);dirty=false;$('#dirty').textContent='';toast('Projet enregistré');setTop(p.nom,p.adresse||'')};
   $('#sSave').onclick=save;
-  leaveView=()=>{if(dirty)save()};
+  leaveView=()=>dirty?save():null;
   $('#sExp').onclick=()=>exportZip(p);
   $('#phAll').onclick=()=>{if(!canShareImgs()){$('#phAllMsg').textContent='Cet appareil ou ce navigateur ne permet pas l\'enregistrement direct dans Photos : utilisez l\'export .zip.';return}saveAllPhotos(p.id,$('#phAllMsg'))};
   $('#phChk').onclick=async()=>{const r=await checkPhotos(p.id);$('#phDiag').textContent=`${r.obs} observation(s) ou remarque(s) avec photos attendues · ${r.ref} photo(s) enregistrée(s) : ${r.ok} lisible(s), ${r.bad} illisible(s) · ${r.empty} observation(s) sans aucune photo.`};
@@ -430,7 +430,7 @@ function importZip(){
 
 /* ================= remarques (compte rendu par lot) ================= */
 const RSTAT=['À faire','Urgent','Rappel','En cours','Pour information','Fait'];
-const chapters=p=>[['00','Généralités'],...p.lots];
+const chapters=p=>p.lots.some(l=>l[0]==='00')?p.lots:[['00','Généralités'],...p.lots];
 const chapName=(p,c)=>c==='00'?'Généralités':lotName(p,c);
 const remOpen=r=>!r.termine;
 function remDialog(p,r,defaults,onSaved){
@@ -460,7 +460,7 @@ function remTable(p,list,opts={}){
   if(!list.length)return '<div class="empty">Aucune remarque.</div>';
   const by={};for(const r of list)(by[r.lot]=by[r.lot]||[]).push(r);
   return Object.keys(by).sort((a,b)=>a.localeCompare(b,'fr',{numeric:true})).map(c=>{const l=p.lots.find(x=>x[0]===c);
-    return `<div class="rgrp"><div class="rhd"><span class="dot" style="background:${esc(l?l[4]:'#888')}"></span>${esc(c==='00'?'Généralités':(l?`${parseInt(l[0])||l[0]} - ${l[1]}`:'Lot '+c).toUpperCase())}${l&&l[2]?` <span class="ent">${esc(l[2])}</span>`:''}</div>
+    return `<div class="rgrp"><div class="rhd"><span class="dot" style="background:${esc(l?l[4]:'#888')}"></span>${esc(c==='00'&&!l?'Généralités':(l?`${parseInt(l[0])||l[0]} - ${l[1]}`:'Lot '+c).toUpperCase())}${l&&l[2]?` <span class="ent">${esc(l[2])}</span>`:''}</div>
     ${by[c].sort((a,b)=>(a.pose||'').localeCompare(b.pose||'')).map(r=>`<div class="rrow ${r.style==='important'?'imp':''} ${r.termine?'done':''}" data-m="${esc(r.id)}"><span class="rd">${isoFr(r.pose)}</span><span class="rt">${esc(r.texte)}${(r.photos||[]).length?` <span class="pill n">📷 ${r.photos.length}</span>`:''}${r.assigne&&contactOf(p,r.assigne)?`<br><small>→ ${esc(cLabel(contactOf(p,r.assigne)))}</small>`:''}</span><span class="rl">${r.limite?isoFr(r.limite):''}</span><span class="rs">${r.termine?'Fait le '+isoFr(r.termine):esc(r.rstat)}</span></div>`).join('')}</div>`}).join('');
 }
 async function remView(p){
@@ -595,7 +595,7 @@ async function buildVisitReport(p,v,lot,prev,onlyIf){
   if(v.inclRem&&R.length){y=H2('Remarques',y);let cur=null;
     for(const r of R){doc.setFontSize(9);const lines=doc.splitTextToSize(pdfTxt(r.texte),112);const ph=(r.photos||[]).slice(0,3);const h=lines.length*4.2+(r.assigne?4:0)+(ph.length?30:0)+3;
       if(r.lot!==cur){if(y+h+10>BOT)y=np();cur=r.lot;const l=p.lots.find(x=>x[0]===r.lot);doc.setFillColor(238,238,238);doc.rect(M,y,W-2*M,6.5,'F');if(l){doc.setFillColor(...hexRgb(l[4]));doc.rect(M,y,2.2,6.5,'F')}
-        doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(20);doc.text(pdfTxt(r.lot==='00'?'GENERALITES':(l?`${parseInt(l[0])||l[0]} - ${l[1]}`.toUpperCase():'LOT '+r.lot)),M+4,y+4.5);if(l&&l[2]){doc.setFont('helvetica','normal');doc.text(pdfTxt(l[2]),W-M-2,y+4.5,{align:'right'})}y+=8.5;
+        doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(20);doc.text(pdfTxt(r.lot==='00'&&!l?'GENERALITES':(l?`${parseInt(l[0])||l[0]} - ${l[1]}`.toUpperCase():'LOT '+r.lot)),M+4,y+4.5);if(l&&l[2]){doc.setFont('helvetica','normal');doc.text(pdfTxt(l[2]),W-M-2,y+4.5,{align:'right'})}y+=8.5;
         doc.setFont('helvetica','bold');doc.setFontSize(6.8);doc.setTextColor(120);doc.text('Note du',M+1,y);doc.text('Description',M+22,y);doc.text('Pour le',M+137,y);doc.text('Statut',M+158,y);y+=2.5}
       if(y+h>BOT)y=np();
       const imp=r.style==='important',done=!!r.termine;doc.setFont('helvetica',imp?'bold':'normal');doc.setFontSize(9);doc.setTextColor(...(done?[110,110,110]:imp?RED:[30,30,30]));
