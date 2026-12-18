@@ -16,11 +16,27 @@ const DEFAULT_LOTS=[['01','Démolition - Gros œuvre',''],['02','Charpente - Cou
 let db;
 const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const st=(n,m)=>db.transaction(n,m).objectStore(n);
-const getAll=n=>req(st(n,'readonly').getAll());
-const byProj=(n,p)=>req(st(n,'readonly').index('projectId').getAll(p));
-const get=(n,id)=>req(st(n,'readonly').get(id));
+/* Les images sont stockées en ArrayBuffer (et non en Blob) : sur iPad, un Blob conservé
+   dans IndexedDB peut devenir illisible après fermeture de l'appli. */
+const BF={projects:['cover','fond'],plans:['blob']};
+async function packBlob(b){if(!(b instanceof Blob))return b;try{return{ab:await b.arrayBuffer(),t:b.type||'image/jpeg'}}catch(e){return b}}
+async function toStore(n,o){const c={...o};for(const f of BF[n]||[])c[f]=await packBlob(c[f]);if(n==='obs'&&Array.isArray(c.photos))c.photos=await Promise.all(c.photos.map(packBlob));return c}
+const unB=x=>x&&x.ab instanceof ArrayBuffer?new Blob([x.ab],{type:x.t||'image/jpeg'}):x;
+function hyd(n,o){if(!o)return o;for(const f of BF[n]||[])o[f]=unB(o[f]);if(n==='obs'&&Array.isArray(o.photos))o.photos=o.photos.map(unB);return o}
+const getAll=n=>req(st(n,'readonly').getAll()).then(a=>a.map(x=>hyd(n,x)));
+const byProj=(n,p)=>req(st(n,'readonly').index('projectId').getAll(p)).then(a=>a.map(x=>hyd(n,x)));
+const get=(n,id)=>req(st(n,'readonly').get(id)).then(x=>hyd(n,x));
 const SYNCED=['projects','plans','obs'];
-const put=(n,o,keep)=>{const sy=SYNCED.includes(n);if(sy&&!keep)o._mod=Date.now();const r=req(st(n,'readwrite').put(o));if(sy&&!keep&&typeof Sync!=='undefined')Sync.soon();return r};
+const put=async(n,o,keep)=>{const sy=SYNCED.includes(n);if(sy&&!keep)o._mod=Date.now();const v=(BF[n]||n==='obs')?await toStore(n,o):o;const r=await req(st(n,'readwrite').put(v));if(sy&&!keep&&typeof Sync!=='undefined')Sync.soon();return r};
+/* diagnostic : chaque photo est-elle encore lisible ? */
+async function checkPhotos(pid){const raw=await req(st('obs','readonly').index('projectId').getAll(pid));let obs=0,ref=0,ok=0,bad=0,empty=0;
+  for(const o of raw){if(o.kind==='rem'&&!(o.photos||[]).length)continue;obs++;const ph=o.photos||[];if(!ph.length)empty++;
+    for(const b of ph){ref++;try{if(b&&b.ab instanceof ArrayBuffer){if(b.ab.byteLength>0)ok++;else bad++}else{const x=await b.slice(0,64).arrayBuffer();if(x.byteLength>0)ok++;else bad++}}catch(e){bad++}}}
+  return{obs,ref,ok,bad,empty}}
+/* conversion unique des images déjà enregistrées */
+async function migrateBlobs(){if((await req(st('meta','readonly').get('ab1'))))return;
+  for(const n of ['projects','plans','obs']){const raw=await req(st(n,'readonly').getAll());for(const o of raw){const v=await toStore(n,o);await req(st(n,'readwrite').put(v))}}
+  await req(st('meta','readwrite').put({k:'ab1',v:1}))}
 const del=async(n,id)=>{await req(st(n,'readwrite').delete(id));if(SYNCED.includes(n)){await addTomb(n,id);if(typeof Sync!=='undefined')Sync.soon()}};
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('karakter-chantier',1);
   r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('projects',{keyPath:'id'});d.createObjectStore('plans',{keyPath:'id'}).createIndex('projectId','projectId');d.createObjectStore('obs',{keyPath:'id'}).createIndex('projectId','projectId');d.createObjectStore('meta',{keyPath:'k'})};
@@ -296,6 +312,7 @@ function settingsView(p){
   <div class="sec2">Fond de page des rapports</div><div class="panel row" style="align-items:center"><div style="flex:3 1 240px;font-size:14px;color:var(--mute)" id="fondTxt"></div><input type="file" id="sFond" accept="application/pdf,image/*" style="flex:1 1 200px"><button class="btn" id="fondDef" style="flex:0 0 auto">Fond KARAKTER</button></div>
   <div class="savebar"><span id="dirty"></span><button class="btn red" id="sSave">Enregistrer</button></div>
   <div class="sec2">Plans</div><div class="panel" id="sPlans"></div>
+  <div class="sec2">Vérification des photos</div><div class="panel row" style="align-items:center"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)" id="phDiag">Contrôle que chaque photo enregistrée sur cet appareil est lisible.</div><button class="btn" id="phChk" style="flex:0 0 auto">Vérifier</button></div>
   <div class="sec2">Sauvegarde</div><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Le .zip contient tout le projet (plans, visites, observations, remarques, photos) : sauvegarde, transfert vers une autre tablette (« Importer » sur l'accueil) ou envoi pour traitement.</div><button class="btn" id="sExp">Exporter le projet (.zip)</button></div>
   <div class="sec2">Zone sensible</div><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Supprime le projet et toutes ses données de cette tablette.</div><button class="btn" id="sDel" style="color:var(--red)">Supprimer le projet</button></div></div>`;
   const mark=()=>{dirty=true;$('#dirty').textContent='Modifications non enregistrées'};
@@ -326,6 +343,7 @@ function settingsView(p){
   $('#sSave').onclick=save;
   leaveView=()=>{if(dirty)save()};
   $('#sExp').onclick=()=>exportZip(p);
+  $('#phChk').onclick=async()=>{const r=await checkPhotos(p.id);$('#phDiag').textContent=`${r.obs} observation(s) ou remarque(s) avec photos attendues · ${r.ref} photo(s) enregistrée(s) : ${r.ok} lisible(s), ${r.bad} illisible(s) · ${r.empty} observation(s) sans aucune photo.`};
   $('#sDel').onclick=async()=>{if(!await confirmBox('Supprimer le projet « '+p.nom+' » ?','Toutes les visites, observations, remarques et photos de ce projet seront effacées de la tablette.'))return;dirty=false;
     for(const o of await byProj('obs',p.id))await del('obs',o.id);for(const pl of await byProj('plans',p.id))await del('plans',pl.id);await del('projects',p.id);location.hash='#/';toast('Projet supprimé')};
   (async()=>{const plans=(await byProj('plans',p.id)).sort((a,b)=>(a.ordre||0)-(b.ordre||0));
@@ -663,5 +681,5 @@ async function accountDialog(){
 /* ================= démarrage ================= */
 const netUp=()=>{$('#net').hidden=navigator.onLine;if(navigator.onLine&&typeof Sync!=='undefined')Sync.run(false)};setInterval(()=>Sync.run(false),180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)Sync.run(false)});$('#bAcc').onclick=()=>accountDialog();addEventListener('online',netUp);addEventListener('offline',netUp);netUp();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('Nouvelle version installée : fermez et rouvrez l\'appli.',8000);had=true})}
-(async()=>{try{db=await openDB();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();await seed();route();setTimeout(()=>Sync.run(false),1500)}catch(e){view.innerHTML='<div class="empty">Stockage indisponible sur ce navigateur : '+esc(e.message)+'</div>'}})();
+(async()=>{try{db=await openDB();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();await seed();try{await migrateBlobs()}catch(e){console.warn(e)}route();setTimeout(()=>Sync.run(false),1500)}catch(e){view.innerHTML='<div class="empty">Stockage indisponible sur ce navigateur : '+esc(e.message)+'</div>'}})();
 })();
