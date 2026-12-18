@@ -28,6 +28,21 @@ const byProj=(n,p)=>req(st(n,'readonly').index('projectId').getAll(p)).then(a=>a
 const get=(n,id)=>req(st(n,'readonly').get(id)).then(x=>hyd(n,x));
 const SYNCED=['projects','plans','obs'];
 const put=async(n,o,keep)=>{const sy=SYNCED.includes(n);if(sy&&!keep)o._mod=Date.now();const v=(BF[n]||n==='obs')?await toStore(n,o):o;const r=await req(st(n,'readwrite').put(v));if(sy&&!keep&&typeof Sync!=='undefined')Sync.soon();return r};
+/* copie des photos dans la photothèque de l'appareil (via le menu de partage : « Enregistrer les images ») */
+const canShareImgs=()=>!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/jpeg'})],'t.jpg',{type:'image/jpeg'})]}));
+function photoFiles(blobs,prefix){return blobs.map((b,i)=>new File([b],`${prefix}_${String(i+1).padStart(2,'0')}.jpg`,{type:b.type||'image/jpeg'}))}
+async function shareToPhotos(files,msgEl){try{await navigator.share({files});if(msgEl)msgEl.textContent='Photos envoyées vers la photothèque (si « Enregistrer les images » a été choisi).';return true}catch(e){if(msgEl)msgEl.textContent=e&&e.name==='AbortError'?'Enregistrement annulé.':'Enregistrement impossible ici.';return false}}
+function offerSave(files,after){if(!files.length||!canShareImgs())return;const host=document.querySelector(after);if(!host)return;let box=host.parentElement.querySelector('.phsave');
+  if(!box){box=document.createElement('div');box.className='phsave';box.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px';host.after(box)}
+  const nm='KARAKTER_'+today()+'_'+Date.now().toString(36);const F=photoFiles(files,nm);
+  box.innerHTML=`<button type="button" class="btn red">📥 Enregistrer ${F.length>1?'ces '+F.length+' photos':'cette photo'} dans Photos</button><span style="font-size:12.5px;color:var(--mute)">puis choisir « Enregistrer l'image »</span>`;
+  box.querySelector('button').onclick=async()=>{if(await shareToPhotos(F,box.querySelector('span')))box.querySelector('button').disabled=true}}
+async function saveAllPhotos(pid,msg){const all=(await byProj('obs',pid)).filter(o=>(o.photos||[]).length).sort((a,b)=>(a.n||0)-(b.n||0));const F=[];
+  for(const o of all)o.photos.forEach((b,i)=>F.push(new File([b],`${o.kind==='rem'?'Remarque':'Obs'+String(o.n).padStart(3,'0')}_${i+1}.jpg`,{type:b.type||'image/jpeg'})));
+  if(!F.length){msg.textContent='Aucune photo dans ce projet.';return}let k=0;const step=async()=>{const part=F.slice(k,k+20);if(!part.length){msg.textContent='Terminé.';return}
+    const ok=await shareToPhotos(part,null);k+=part.length;msg.innerHTML='';if(!ok&&k===part.length){msg.textContent='Enregistrement annulé ou impossible.';return}
+    if(k<F.length){const b=document.createElement('button');b.className='btn red';b.textContent=`Lot suivant (${Math.min(20,F.length-k)} photos, ${F.length-k} restantes)`;b.onclick=step;msg.append(b)}else msg.textContent=`${F.length} photo(s) proposées à l'enregistrement.`};
+  msg.textContent=`${F.length} photo(s) à enregistrer, par lots de 20.`;const b=document.createElement('button');b.className='btn red';b.style.marginLeft='8px';b.textContent='Commencer';b.onclick=step;msg.append(b)}
 /* diagnostic : chaque photo est-elle encore lisible ? */
 async function checkPhotos(pid){const raw=await req(st('obs','readonly').index('projectId').getAll(pid));let obs=0,ref=0,ok=0,bad=0,empty=0;
   for(const o of raw){if(o.kind==='rem'&&!(o.photos||[]).length)continue;obs++;const ph=o.photos||[];if(!ph.length)empty++;
@@ -243,7 +258,7 @@ function obsDialog(p,pl,o,pos,ALL,onCancel,onSaved){
   let statut=o?o.statut:'a_lever';const segs=()=>D.querySelectorAll('#oSt button').forEach(b=>b.classList.toggle('on',b.dataset.s===statut));segs();
   D.querySelectorAll('#oSt button').forEach(b=>b.onclick=()=>{statut=b.dataset.s;segs()});
   const drawPh=()=>{$('#phs').innerHTML=photos.map((b,i)=>`<div class="ph"><img src="${URL.createObjectURL(b)}" alt=""><button class="x" data-i="${i}" aria-label="Retirer">×</button></div>`).join('');D.querySelectorAll('#phs .x').forEach(x=>x.onclick=()=>{photos.splice(+x.dataset.i,1);drawPh()})};drawPh();
-  $('#oPh').onchange=async()=>{for(const f of $('#oPh').files)photos.push(await shrink(f));$('#oPh').value='';drawPh()};
+  $('#oPh').onchange=async()=>{const fs=[...$('#oPh').files];for(const f of fs)photos.push(await shrink(f));$('#oPh').value='';drawPh();offerSave(fs,'#oPh')};
   const sug=()=>{const t=$('#oTxt').value.trim().toLowerCase();const m=(t?phrases.filter(x=>x.toLowerCase().includes(t)&&x.toLowerCase()!==t):phrases).slice(-6).reverse();
     $('#sugg').innerHTML=m.map(x=>`<button type="button" class="pill n" style="border:0;cursor:pointer;min-height:30px">${esc(x)}</button>`).join('');$('#sugg').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#oTxt').value=b.textContent;sug()})};
   $('#oTxt').oninput=sug;sug();
@@ -313,6 +328,7 @@ function settingsView(p){
   <div class="savebar"><span id="dirty"></span><button class="btn red" id="sSave">Enregistrer</button></div>
   <div class="sec2">Plans</div><div class="panel" id="sPlans"></div>
   <div class="sec2">Vérification des photos</div><div class="panel row" style="align-items:center"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)" id="phDiag">Contrôle que chaque photo enregistrée sur cet appareil est lisible.</div><button class="btn" id="phChk" style="flex:0 0 auto">Vérifier</button></div>
+  <div class="panel row" style="align-items:center;margin-top:8px"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)" id="phAllMsg">Copier toutes les photos du projet dans la photothèque de l'iPad (sauvegarde de sécurité).</div><button class="btn" id="phAll" style="flex:0 0 auto">Enregistrer dans Photos</button></div>
   <div class="sec2">Sauvegarde</div><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Le .zip contient tout le projet (plans, visites, observations, remarques, photos) : sauvegarde, transfert vers une autre tablette (« Importer » sur l'accueil) ou envoi pour traitement.</div><button class="btn" id="sExp">Exporter le projet (.zip)</button></div>
   <div class="sec2">Zone sensible</div><div class="panel row"><div style="flex:3 1 260px;font-size:14px;color:var(--mute)">Supprime le projet et toutes ses données de cette tablette.</div><button class="btn" id="sDel" style="color:var(--red)">Supprimer le projet</button></div></div>`;
   const mark=()=>{dirty=true;$('#dirty').textContent='Modifications non enregistrées'};
@@ -343,6 +359,7 @@ function settingsView(p){
   $('#sSave').onclick=save;
   leaveView=()=>{if(dirty)save()};
   $('#sExp').onclick=()=>exportZip(p);
+  $('#phAll').onclick=()=>{if(!canShareImgs()){$('#phAllMsg').textContent='Cet appareil ou ce navigateur ne permet pas l\'enregistrement direct dans Photos : utilisez l\'export .zip.';return}saveAllPhotos(p.id,$('#phAllMsg'))};
   $('#phChk').onclick=async()=>{const r=await checkPhotos(p.id);$('#phDiag').textContent=`${r.obs} observation(s) ou remarque(s) avec photos attendues · ${r.ref} photo(s) enregistrée(s) : ${r.ok} lisible(s), ${r.bad} illisible(s) · ${r.empty} observation(s) sans aucune photo.`};
   $('#sDel').onclick=async()=>{if(!await confirmBox('Supprimer le projet « '+p.nom+' » ?','Toutes les visites, observations, remarques et photos de ce projet seront effacées de la tablette.'))return;dirty=false;
     for(const o of await byProj('obs',p.id))await del('obs',o.id);for(const pl of await byProj('plans',p.id))await del('plans',pl.id);await del('projects',p.id);location.hash='#/';toast('Projet supprimé')};
@@ -413,7 +430,7 @@ function remDialog(p,r,defaults,onSaved){
   <div><label class="l">Photos</label><div class="photos" id="mPh"></div><input type="file" id="mIn" accept="image/*" multiple style="margin-top:8px"></div></div>
   <div class="df">${isNew?'':'<button class="btn left" id="mDel" style="color:var(--red)">Supprimer</button>'}<button class="btn" data-close>Annuler</button><button class="btn red" id="mOk">Enregistrer</button></div>`);
   const dp=()=>{$('#mPh').innerHTML=photos.map((b,i)=>`<div class="ph"><img src="${URL.createObjectURL(b)}" alt=""><button class="x" data-i="${i}" aria-label="Retirer">×</button></div>`).join('');D.querySelectorAll('#mPh .x').forEach(x=>x.onclick=()=>{photos.splice(+x.dataset.i,1);dp()})};dp();
-  $('#mIn').onchange=async()=>{for(const f of $('#mIn').files)photos.push(await shrink(f));$('#mIn').value='';dp()};
+  $('#mIn').onchange=async()=>{const fs=[...$('#mIn').files];for(const f of fs)photos.push(await shrink(f));$('#mIn').value='';dp();offerSave(fs,'#mIn')};
   $('#mF').onchange=()=>{if($('#mF').checked&&!$('#mFd').value)$('#mFd').value=today();if(!$('#mF').checked)$('#mFd').value='';if($('#mF').checked)$('#mS').value='Fait'};
   $('#mS').onchange=()=>{if($('#mS').value==='Fait'){$('#mF').checked=true;if(!$('#mFd').value)$('#mFd').value=today()}};
   setTimeout(()=>{if(isNew)$('#mT').focus()},50);
@@ -596,7 +613,7 @@ function pinOn(x,cx,cy,r,o){x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=o.statu
 
 
 /* ================= compte et synchronisation (Supabase) ================= */
-const KC_DEFAULT={url:'',key:''};
+const KC_DEFAULT={url:'https://oofxnqbuxsrrkygmbexy.supabase.co',key:'sb_publishable_SaTN75JXF2SmED7n7fxtCw_gom1GNZh'};
 const Sync=(()=>{
   let cli=null,busy=false,tmr=null,state='';
   const cfg=()=>{try{const c=JSON.parse(localStorage.getItem('kc_cfg')||'null');return c&&c.url?c:KC_DEFAULT}catch(e){return KC_DEFAULT}};
